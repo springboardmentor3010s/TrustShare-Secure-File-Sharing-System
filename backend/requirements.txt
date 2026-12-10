@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+sqlalchemy
+psycopg2-binary
+pymongo
+redis
+bcrypt
+PyJWT
+python-multipart
+cryptography
+boto3

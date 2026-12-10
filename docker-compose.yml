@@ -1,0 +1,23 @@
+# Starts the three databases used by TrustShare: PostgreSQL, MongoDB, Redis
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: trustshare
+      POSTGRES_PASSWORD: trustshare
+      POSTGRES_DB: trustshare
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+
+  mongo:
+    image: mongo:7
+    ports: ["27017:27017"]
+    volumes: ["mongodata:/data/db"]
+
+  redis:
+    image: redis:7
+    ports: ["6379:6379"]
+
+volumes:
+  pgdata:
+  mongodata:
