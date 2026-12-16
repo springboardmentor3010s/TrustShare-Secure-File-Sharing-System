@@ -1,0 +1,75 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --background: #f0f7f7;
+  --foreground: #0f172a;
+  --surface: #ffffff;
+  --border: #d5e5e5;
+  --muted: #64748b;
+  --primary: #0f766e;
+  --secondary: #2563eb;
+  --success: #059669;
+  --active: #ccfbf1;
+  --active-text: #0f766e;
+}
+
+.dark {
+  --background: #0b1724;
+  --foreground: #e2f2f1;
+  --surface: #132736;
+  --border: #28434d;
+  --muted: #94a3b8;
+  --primary: #0f766e;
+  --secondary: #60a5fa;
+  --success: #34d399;
+  --active: #16443f;
+  --active-text: #5eead4;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-border: var(--border);
+  --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-secondary: var(--secondary);
+  --color-success: var(--success);
+  --color-active: var(--active);
+  --color-active-text: var(--active-text);
+  --font-sans: var(--font-inter), Arial, sans-serif;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-inter), Arial, sans-serif;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 2px solid #0d9488;
+  outline-offset: 3px;
+}
+
+::selection {
+  background: #0d9488;
+  color: white;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #64748b;
+  border-radius: 10px;
+}
