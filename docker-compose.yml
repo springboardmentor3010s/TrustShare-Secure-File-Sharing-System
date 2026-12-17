@@ -1,0 +1,143 @@
+
+name: trustshare
+
+services:
+
+  # PostgreSQL - Relational Database
+  postgres:
+    image: postgres:17-alpine
+    container_name: trustshare-postgres
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Required}
+      POSTGRES_DB: ${POSTGRES_DB:?Required}
+
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+
+    command:
+      - postgres
+      - -c
+      - shared_buffers=128MB
+      - -c
+      - max_connections=50
+      - -c
+      - hba_file=/etc/postgresql/pg_hba.conf
+      - -c
+      - password_encryption=scram-sha-256
+
+    mem_limit: 512m
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          PGPASSWORD="$$POSTGRES_PASSWORD"
+          psql -h 127.0.0.1
+          -U "$$POSTGRES_USER"
+          -d "$$POSTGRES_DB"
+          -v ON_ERROR_STOP=1
+          -w -tAc "SELECT 1" > /dev/null
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+
+    networks:
+      - trustshare_network
+
+  # MongoDB - Activity and Security Logs
+  mongodb:
+    image: mongo:8.0
+    container_name: trustshare-mongodb
+    restart: unless-stopped
+
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:?Required}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:?Required}
+
+    ports:
+      - "127.0.0.1:${MONGO_PORT:-27017}:27017"
+
+    volumes:
+      - mongodb_data:/data/db
+
+    command:
+      - mongod
+      - --wiredTigerCacheSizeGB
+      - "0.25"
+
+    mem_limit: 768m
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >
+          mongosh --quiet
+          --username "$$MONGO_INITDB_ROOT_USERNAME"
+          --password "$$MONGO_INITDB_ROOT_PASSWORD"
+          --authenticationDatabase admin
+          --eval "db.adminCommand('ping').ok"
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+    networks:
+      - trustshare_network
+
+  # Redis - Sessions and Cache
+  redis:
+    image: redis:7.4-alpine
+    container_name: trustshare-redis
+    restart: unless-stopped
+
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Required}
+
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+
+    volumes:
+      - redis_data:/data
+
+    command:
+      - sh
+      - -c
+      - >
+        exec redis-server
+        --requirepass "$$REDIS_PASSWORD"
+        --appendonly yes
+        --maxmemory 128mb
+        --maxmemory-policy noeviction
+
+    mem_limit: 256m
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+    networks:
+      - trustshare_network
+
+# Persistent Database Storage
+volumes:
+  postgres_data:
+  mongodb_data:
+  redis_data:
+
+# Private Container Network
+networks:
+  trustshare_network:
+    driver: bridge
