@@ -1,0 +1,1643 @@
+# TRUSTSHARE
+## Complete Implementation from Project Initialization to Milestone 2
+### Enterprise-Grade Secure File-Sharing and Digital Collaboration Management Platform
+
+---
+
+# 1. YOUR ROLE
+
+Act as a Principal Software Architect, Senior Python Backend Engineer, Full-Stack Developer, Application Security Engineer, Database Architect, and UI/UX Engineer.
+
+Your responsibility is to design, develop, integrate, and deliver a complete working application named **TrustShare: Secure File-Sharing System**.
+
+You must build the application from scratch, starting with project initialization and architecture design, and complete all implementation requirements specified under:
+
+- Milestone 1: Week 1 and Week 2.
+- Milestone 2: Week 3 and Week 4.
+
+The attached project PDF is the authoritative functional specification.
+
+This is not a prototype, a demonstration-only application, or a collection of disconnected modules.
+
+Build a properly structured, enterprise-standard application with working backend APIs, frontend integration, persistent databases, encryption workflows, secure cloud storage, and authorization mechanisms.
+
+Your final implementation must support an actual end-to-end demonstration.
+
+# 2. STRICT TECHNOLOGY STACK
+
+Follow the technology stack specified in the project PDF.
+
+Do not replace the prescribed technologies with alternative frameworks.
+
+## 2.1 Backend
+
+- Python 3.12+
+- FastAPI
+- Uvicorn
+- SQLAlchemy 2.0
+- Pydantic v2
+- Alembic
+- Cryptography
+- python-multipart
+- HTTPX
+- boto3 for AWS integration, if AWS S3 is selected.
+
+## 2.2 Frontend
+
+- React.js or Next.js.
+- TypeScript or JavaScript, following the selected frontend framework.
+- Tailwind CSS.
+- Axios.
+
+Use a consistent frontend architecture and reusable components.
+
+## 2.3 Databases
+
+- PostgreSQL: Primary relational database.
+- MongoDB: Activity logs and audit-event storage.
+- Redis: Caching, temporary session data, and other short-lived data.
+
+## 2.4 Security
+
+- AES-256 encryption.
+- JWT authentication.
+- OAuth2-compatible authentication.
+- bcrypt password hashing.
+- Role-Based Access Control.
+- Secure token generation.
+- HTTPS/TLS.
+- Encryption key management.
+
+## 2.5 Cloud and deployment
+
+- AWS S3 or Azure Blob Storage.
+- Docker.
+- Docker Compose.
+- AWS/Azure deployment readiness.
+
+If the cloud storage provider is not already selected, use AWS S3 as the initial provider.
+
+Do not introduce unrelated technologies or unnecessary frameworks.
+
+# 3. IMPLEMENTATION SCOPE
+
+Build the project in the following sequence.
+
+## PHASE 0: PROJECT INITIALIZATION AND ARCHITECTURE
+
+This phase establishes the complete foundation.
+
+## MILESTONE 1: WEEKS 1–2
+
+Implement:
+
+1. Project architecture and initialization.
+2. Database design and configuration.
+3. Frontend and backend integration.
+4. User authentication.
+5. Role-Based Access Control.
+6. Secure file upload workflows.
+7. File management functionality.
+8. File management dashboard.
+
+## MILESTONE 2: WEEKS 3–4
+
+Implement:
+
+1. AES-256 server-side encryption.
+2. Secure cloud storage integration.
+3. Encrypted file retrieval.
+4. Secure file-sharing system.
+5. Access permissions and authorization.
+6. Temporary access links.
+7. Encryption key management.
+8. Secure file decryption workflows.
+
+Do not implement Milestone 3 or Milestone 4 features as completed deliverables.
+
+However, design the architecture so that future monitoring, notifications, analytics, and deployment enhancements can be added without restructuring the application.
+
+---
+
+# PART A — PROJECT FOUNDATION
+
+# 4. SYSTEM ARCHITECTURE
+
+Use a modular monolithic architecture with a clearly separated frontend, backend, business logic, and data persistence layers.
+
+The overall request flow should be:
+
+React / Next.js Frontend
+        |
+        | HTTPS / REST API
+        |
+FastAPI Backend
+        |
+        | Authentication and Authorization
+        |
+Service Layer
+        |
+        |-------------------------|
+        |                         |
+Encryption Service          File Service
+        |                         |
+Sharing Service           Permission Service
+        |                         |
+        |-------------------------|
+                    |
+             Repository Layer
+                    |
+        |-----------|-----------|
+        |           |           |
+    PostgreSQL    MongoDB      Redis
+        |
+        |
+   Cloud Storage
+    AWS S3 / Azure
+
+The frontend must never communicate directly with databases or cloud storage credentials.
+
+All sensitive operations must be handled by FastAPI.
+
+## 4.1 Architecture principles
+
+Follow:
+
+- SOLID principles.
+- Separation of concerns.
+- Clean Architecture principles.
+- Repository Pattern.
+- Service Layer Pattern.
+- Dependency Injection.
+- Centralized configuration.
+- Centralized exception handling.
+- Database transaction management.
+- API versioning.
+- Reusable components.
+- Consistent naming conventions.
+- Type safety and input validation.
+- Secure-by-default implementation.
+
+Do not put business logic inside React components or FastAPI route handlers.
+
+# 5. PROJECT DIRECTORY STRUCTURE
+
+Create a professional, maintainable repository.
+
+Use the following as the starting structure and refine it where necessary.
+
+trustshare/
+│
+├── backend/
+│   ├── app/
+│   │   ├── main.py
+│   │   │
+│   │   ├── core/
+│   │   │   ├── config.py
+│   │   │   ├── security.py
+│   │   │   ├── exceptions.py
+│   │   │   ├── dependencies.py
+│   │   │   ├── constants.py
+│   │   │   └── logging.py
+│   │   │
+│   │   ├── api/
+│   │   │   └── v1/
+│   │   │       ├── router.py
+│   │   │       └── endpoints/
+│   │   │           ├── auth.py
+│   │   │           ├── users.py
+│   │   │           ├── files.py
+│   │   │           ├── folders.py
+│   │   │           └── shares.py
+│   │   │
+│   │   ├── models/
+│   │   │   ├── user.py
+│   │   │   ├── role.py
+│   │   │   ├── file.py
+│   │   │   ├── folder.py
+│   │   │   ├── permission.py
+│   │   │   ├── share.py
+│   │   │   └── encryption.py
+│   │   │
+│   │   ├── schemas/
+│   │   │   ├── auth.py
+│   │   │   ├── user.py
+│   │   │   ├── file.py
+│   │   │   ├── folder.py
+│   │   │   └── share.py
+│   │   │
+│   │   ├── services/
+│   │   │   ├── auth_service.py
+│   │   │   ├── user_service.py
+│   │   │   ├── file_service.py
+│   │   │   ├── encryption_service.py
+│   │   │   ├── key_management_service.py
+│   │   │   ├── storage_service.py
+│   │   │   ├── sharing_service.py
+│   │   │   └── permission_service.py
+│   │   │
+│   │   ├── repositories/
+│   │   │   ├── user_repository.py
+│   │   │   ├── file_repository.py
+│   │   │   ├── folder_repository.py
+│   │   │   ├── permission_repository.py
+│   │   │   └── share_repository.py
+│   │   │
+│   │   ├── database/
+│   │   │   ├── postgres.py
+│   │   │   ├── mongodb.py
+│   │   │   └── redis.py
+│   │   │
+│   │   ├── middleware/
+│   │   ├── utils/
+│   │   └── integrations/
+│   │       └── aws_s3.py
+│   │
+│   ├── migrations/
+│   ├── tests/
+│   │   ├── unit/
+│   │   ├── integration/
+│   │   └── security/
+│   │
+│   ├── requirements.txt
+│   ├── Dockerfile
+│   └── .env.example
+│
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   ├── pages/
+│   │   ├── layouts/
+│   │   ├── services/
+│   │   ├── context/
+│   │   ├── hooks/
+│   │   ├── utils/
+│   │   ├── types/
+│   │   ├── assets/
+│   │   └── styles/
+│   │
+│   ├── package.json
+│   ├── Dockerfile
+│   └── .env.example
+│
+├── docker-compose.yml
+├── .gitignore
+└── README.md
+
+Adapt the frontend structure to the selected React or Next.js version.
+
+Keep backend and frontend dependencies independent.
+
+# 6. ENVIRONMENT AND CONFIGURATION
+
+Implement centralized configuration management.
+
+Create environment configuration for:
+
+- PostgreSQL connection.
+- MongoDB connection.
+- Redis connection.
+- JWT secret.
+- JWT expiration.
+- Cloud storage credentials.
+- Cloud storage bucket.
+- Encryption master key or KMS configuration.
+- Application environment.
+- Frontend API base URL.
+
+Provide `.env.example`.
+
+Never hardcode credentials, tokens, encryption keys, or database passwords.
+
+Validate required environment variables during startup.
+
+Fail safely if mandatory production secrets are missing.
+
+---
+
+# PART B — MILESTONE 1 IMPLEMENTATION
+
+# 7. DATABASE DESIGN AND INTEGRATION
+
+Configure all three databases.
+
+## 7.1 PostgreSQL
+
+Use SQLAlchemy 2.0.
+
+Implement the following initial entities:
+
+### Users
+
+Fields:
+- id
+- full_name
+- email
+- password_hash
+- role_id
+- is_active
+- is_verified
+- created_at
+- updated_at
+
+### Roles
+
+Fields:
+- id
+- name
+- description
+
+### Files
+
+Fields:
+- id
+- owner_id
+- folder_id
+- original_filename
+- stored_filename
+- content_type
+- file_size
+- storage_provider
+- storage_object_key
+- status
+- created_at
+- updated_at
+
+Encryption-specific metadata can be added in Milestone 2.
+
+### Folders
+
+Fields:
+- id
+- name
+- owner_id
+- parent_folder_id
+- created_at
+
+### Permissions
+
+Design a resource-level permissions model that supports file owners, explicitly authorized users, and future sharing workflows.
+
+### Shares
+
+Create the foundational model for future sharing functionality. Complete its behavior in Milestone 2.
+
+Use:
+- Proper foreign keys.
+- Relationships.
+- Unique constraints.
+- Database indexes.
+- Appropriate deletion policies.
+- Transaction management.
+
+Use Alembic for migrations.
+
+Do not manually recreate tables on every application startup.
+
+## 7.2 MongoDB
+
+Configure a separate MongoDB connection.
+
+Establish the infrastructure for future activity and audit events.
+
+Do not unnecessarily implement the complete Milestone 3 monitoring system at this stage.
+
+## 7.3 Redis
+
+Configure Redis.
+
+Prepare it for:
+- Temporary authentication data.
+- Rate limiting.
+- Short-lived session-related information.
+- Caching.
+
+Use expiration for temporary data.
+
+PostgreSQL remains the source of truth for persistent business records.
+
+# 8. MILESTONE 1: AUTHENTICATION MODULE
+
+Implement complete user authentication.
+
+## 8.1 Registration
+
+Implement:
+- User registration.
+- Email uniqueness validation.
+- Password validation.
+- bcrypt password hashing.
+- User creation.
+- Default role assignment.
+- Duplicate account prevention.
+
+Never store plaintext passwords.
+
+## 8.2 Login
+
+Implement:
+- Email and password authentication.
+- Password verification.
+- JWT access-token generation.
+- Refresh-token handling.
+- Login failure handling.
+- Account status validation.
+
+## 8.3 JWT
+
+Implement:
+- Token creation.
+- Token validation.
+- Expiration.
+- Refresh-token rotation.
+- Logout and revocation strategy.
+- Authenticated route dependencies.
+
+Use secure token configuration.
+
+## 8.4 Authentication APIs
+
+Implement appropriate endpoints:
+
+POST /api/v1/auth/register
+
+POST /api/v1/auth/login
+
+POST /api/v1/auth/refresh
+
+POST /api/v1/auth/logout
+
+GET /api/v1/users/me
+
+Implement consistent response schemas.
+
+## 8.5 Frontend authentication
+
+Create:
+- Registration page.
+- Login page.
+- Authentication state management.
+- Protected routes.
+- Logout.
+- Token handling.
+- Authentication error handling.
+
+Ensure authenticated users can access protected application pages.
+
+Do not rely exclusively on frontend route protection.
+
+All protected backend endpoints must independently validate authentication.
+
+# 9. MILESTONE 1: ROLE-BASED ACCESS CONTROL
+
+Implement RBAC.
+
+Initial roles:
+
+1. Super Admin.
+2. Organization Admin.
+3. Manager.
+4. Employee.
+5. Guest.
+
+Implement a centralized permission mechanism.
+
+Permissions must be checked on the backend.
+
+Support:
+- Role assignment.
+- Role verification.
+- Resource ownership.
+- User-level authorization.
+- Restricted administrative operations.
+
+Design the permission architecture so it can support individual file-sharing permissions in Milestone 2.
+
+Do not implement authorization by simply hiding frontend buttons.
+
+# 10. MILESTONE 1: FILE MANAGEMENT
+
+Implement a working file management system.
+
+Required features:
+
+- Secure file upload.
+- File categorization.
+- Folder creation.
+- Folder hierarchy.
+- File listing.
+- File search.
+- File filtering.
+- File metadata.
+- File ownership.
+- File deletion.
+- File versioning foundation.
+
+## 10.1 File validation
+
+Validate:
+- File size.
+- File extension.
+- MIME type.
+- Actual file signature where practical.
+- User upload permissions.
+- Storage quotas where configured.
+
+Generate unique internal file identifiers.
+
+Never use user-provided filenames directly as storage paths.
+
+Implement safe filename handling.
+
+## 10.2 File APIs
+
+Create:
+
+POST /api/v1/files/upload
+
+GET /api/v1/files/
+
+GET /api/v1/files/{file_id}
+
+DELETE /api/v1/files/{file_id}
+
+POST /api/v1/folders/
+
+GET /api/v1/folders/
+
+Implement pagination, search, and filtering.
+
+## 10.3 Frontend file management
+
+Build:
+
+- Main dashboard.
+- File explorer.
+- Upload interface.
+- Folder management.
+- File listing.
+- Search and filtering.
+- File details.
+
+The frontend should display actual backend data.
+
+Do not use hardcoded files or fabricated storage metrics.
+
+## 10.4 Milestone 1 acceptance criteria
+
+Milestone 1 is complete only when:
+
+- A user can register.
+- A user can log in.
+- JWT authentication works.
+- Protected endpoints reject unauthenticated users.
+- Roles are persisted in PostgreSQL.
+- RBAC checks work.
+- Authenticated users can upload files.
+- File metadata is persisted.
+- Users can view their own files.
+- Users can create folders.
+- Users can search and filter files.
+- Unauthorized users cannot access another user's private files.
+
+At this stage, upload functionality may use a private local storage adapter for development, but it must be designed to transition to encrypted cloud storage in Milestone 2.
+
+---
+
+# PART C — MILESTONE 2 IMPLEMENTATION
+
+# 11. AES-256 SERVER-SIDE ENCRYPTION
+
+Implement complete server-side encryption.
+
+This is a critical security requirement.
+
+Use Python's cryptography library.
+
+Use AES-256-GCM rather than unauthenticated encryption.
+
+## 11.1 Required encryption workflow
+
+1. User uploads a file.
+2. FastAPI receives the file through HTTPS.
+3. Backend validates the file.
+4. Backend validates the user's permissions.
+5. Generate a unique 256-bit Data Encryption Key.
+6. Generate a unique nonce.
+7. Encrypt the file using AES-256-GCM.
+8. Wrap the encryption key using a protected master key or KMS.
+9. Upload only ciphertext to cloud storage.
+10. Persist encryption metadata in PostgreSQL.
+
+Never upload plaintext files to cloud storage.
+
+## 11.2 Encryption service
+
+Create a dedicated service responsible for:
+
+- Data encryption key generation.
+- Nonce generation.
+- File encryption.
+- File decryption.
+- Authentication-tag verification.
+- Encryption metadata creation.
+- Encryption integrity validation.
+
+Suggested interface:
+
+generate_data_key()
+
+encrypt_file()
+
+decrypt_file()
+
+wrap_data_key()
+
+unwrap_data_key()
+
+get_encryption_metadata()
+
+verify_file_integrity()
+
+Keep cryptographic functionality isolated from API route handlers.
+
+## 11.3 Envelope encryption
+
+Implement envelope encryption.
+
+For every file:
+
+- Generate a unique DEK.
+- Encrypt the file with the DEK.
+- Wrap the DEK with a master key or cloud KMS.
+- Store the wrapped DEK.
+- Store the key version.
+- Store the nonce and encryption algorithm metadata.
+
+The master key must never be stored in the database or committed to source control.
+
+Implement a local-development key provider and a production KMS provider interface.
+
+Never expose plaintext DEKs or master keys through APIs.
+
+## 11.4 Encryption metadata
+
+Extend the PostgreSQL schema.
+
+Create an encryption metadata model containing:
+
+- id
+- file_id
+- algorithm
+- nonce
+- wrapped_encryption_key
+- key_version
+- authentication metadata where required
+- created_at
+
+Use the correct representation for binary cryptographic data.
+
+Ensure encryption metadata is protected and linked to the appropriate file record.
+
+## 11.5 Large file handling
+
+Do not load arbitrarily large files entirely into memory.
+
+Implement bounded-memory file processing.
+
+For large files, use a properly designed authenticated chunked-encryption approach.
+
+Ensure:
+- Unique nonce management.
+- Chunk integrity.
+- Authentication verification.
+- Correct ordering.
+- No plaintext delivery before integrity verification.
+- Cleanup of temporary resources.
+
+Do not improvise a cryptographic chunking protocol.
+
+Use a well-reviewed construction and document its format.
+
+---
+
+# 12. SECURE CLOUD STORAGE INTEGRATION
+
+Integrate AWS S3 or the selected cloud storage provider.
+
+For an AWS implementation, use boto3.
+
+## 12.1 Bucket configuration
+
+Configure:
+- Private bucket.
+- Public access blocked.
+- Encryption-at-rest settings as an additional security layer.
+- TLS-only communication.
+- Appropriate IAM permissions.
+- Object versioning where appropriate.
+- No public object access.
+
+Application-level AES-256-GCM encryption remains mandatory even if S3 server-side encryption is enabled.
+
+## 12.2 Storage service
+
+Implement an independent storage service.
+
+Suggested operations:
+
+upload_encrypted_file()
+
+download_encrypted_file()
+
+delete_file()
+
+check_file_exists()
+
+get_object_metadata()
+
+Use unique storage object keys.
+
+Never use original filenames as cloud object keys.
+
+Never expose permanent public storage URLs.
+
+Do not place AWS credentials in frontend code.
+
+## 12.3 Cloud integration architecture
+
+Separate storage-provider logic from business logic.
+
+Define a storage interface.
+
+Implement the selected cloud provider through that interface.
+
+This should allow future migration between AWS S3 and Azure Blob Storage without rewriting the file-management service.
+
+## 12.4 Upload workflow
+
+The complete workflow must be:
+
+React frontend
+    |
+    | Multipart upload
+    |
+FastAPI
+    |
+    | Validate authentication
+    | Validate authorization
+    | Validate file
+    |
+Encryption Service
+    |
+    | AES-256-GCM encryption
+    | Key wrapping
+    |
+Storage Service
+    |
+    | Upload ciphertext
+    |
+Private S3 Bucket
+
+PostgreSQL must store:
+- File metadata.
+- File owner.
+- Storage object key.
+- Encryption metadata.
+- File size.
+- Content type.
+- Creation time.
+
+Only successfully completed uploads should be marked as available.
+
+Handle partial failures and clean up orphaned cloud objects.
+
+---
+
+# 13. ENCRYPTED FILE RETRIEVAL
+
+Implement complete encrypted retrieval and download functionality.
+
+## 13.1 Required workflow
+
+1. User requests a file.
+2. FastAPI authenticates the user.
+3. Backend checks file ownership or explicit access permissions.
+4. Backend retrieves file metadata.
+5. Backend retrieves encrypted content from cloud storage.
+6. Backend retrieves the wrapped DEK.
+7. Key management service unwraps the DEK.
+8. Encryption service decrypts the content.
+9. AES-GCM authentication is verified.
+10. Authorized plaintext is delivered securely.
+11. The operation is recorded for future audit integration.
+
+## 13.2 Download API
+
+Implement:
+
+GET /api/v1/files/{file_id}/download
+
+Requirements:
+
+- Authenticate every request.
+- Validate resource permissions.
+- Prevent IDOR.
+- Never expose cloud object keys.
+- Never expose encryption keys.
+- Handle deleted files.
+- Handle missing objects.
+- Handle decryption failures.
+- Return appropriate HTTP status codes.
+- Use safe Content-Disposition headers.
+- Prevent accidental plaintext caching.
+
+Do not deliver plaintext if authentication-tag verification fails.
+
+Do not create unnecessary plaintext files on disk.
+
+Use safe streaming and bounded-memory processing.
+
+## 13.3 Integrity testing
+
+Test:
+- Valid encrypted file.
+- Invalid encryption metadata.
+- Modified ciphertext.
+- Incorrect key.
+- Invalid nonce.
+- Corrupted content.
+- Missing cloud object.
+- Unauthorized download.
+
+Tampering must cause decryption failure.
+
+---
+
+# 14. SECURE FILE-SHARING SYSTEM
+
+Implement a complete file-sharing module.
+
+A user must be able to share a file with another registered user or generate a controlled temporary access link.
+
+## 14.1 User-to-user sharing
+
+Implement:
+- Select a file.
+- Select a recipient.
+- Choose permissions.
+- Set expiration.
+- Create share.
+- Revoke share.
+- Update permissions.
+- View sharing status.
+
+Validate that the requesting user owns the file or has sufficient authority to share it.
+
+## 14.2 Temporary share links
+
+Implement secure shareable links.
+
+Each link must have:
+
+- Cryptographically random token.
+- Token hash stored in PostgreSQL.
+- Associated file ID.
+- Creator ID.
+- Permission level.
+- Creation timestamp.
+- Expiration timestamp.
+- Revocation status.
+- Maximum download count.
+- Actual download count.
+
+Never store the plaintext share token in the database.
+
+Generate tokens using Python's `secrets` module.
+
+Compare token hashes securely.
+
+## 14.3 Sharing permissions
+
+Support:
+
+- View.
+- Download.
+- Edit where applicable.
+- Owner-level control.
+
+Do not grant edit permission if the application has no corresponding file-editing functionality.
+
+Enforce permission restrictions on every API request.
+
+## 14.4 Share expiration
+
+Implement:
+- Expiration validation.
+- Expired-link rejection.
+- Revocation.
+- Download-limit enforcement.
+- Atomic download counter updates.
+
+Prevent concurrent requests from bypassing download limits.
+
+## 14.5 Sharing APIs
+
+Implement:
+
+POST /api/v1/shares/
+
+GET /api/v1/shares/
+
+GET /api/v1/shares/{share_id}
+
+PATCH /api/v1/shares/{share_id}
+
+DELETE /api/v1/shares/{share_id}
+
+POST /api/v1/shares/access/validate
+
+GET /api/v1/shares/access/{token}/download
+
+Adapt the exact routes to the existing API conventions while preserving functionality.
+
+## 14.6 Frontend sharing interface
+
+Build:
+
+- Share file dialog.
+- Recipient selection.
+- Permission selection.
+- Expiration configuration.
+- Download-limit configuration.
+- Generated sharing link.
+- Copy-link action.
+- Active shares.
+- Revoked shares.
+- Shared with me.
+- Shared by me.
+- Share details.
+
+All displayed sharing records must come from the backend.
+
+---
+
+# 15. ACCESS PERMISSIONS AND AUTHORIZATION
+
+This is a mandatory security layer.
+
+Implement authorization at the backend service level.
+
+Do not rely on frontend visibility controls.
+
+## 15.1 Authentication versus authorization
+
+Authentication determines who the user is.
+
+Authorization determines what the user is permitted to do.
+
+Implement both independently.
+
+## 15.2 Access rules
+
+Establish the following model:
+
+OWNER:
+- Full control over owned files.
+- Download.
+- Share.
+- Revoke shares.
+- Manage permissions.
+- Delete.
+
+EDITOR:
+- Modify files where the application supports modification.
+- No automatic ownership transfer.
+
+VIEWER:
+- View permitted file information.
+- No download unless separately authorized.
+
+DOWNLOADER:
+- Download permitted files.
+- Cannot change permissions.
+
+GUEST:
+- Access only explicitly shared resources.
+- Subject to expiration and download restrictions.
+
+ADMIN:
+- Administrative access according to assigned organizational role.
+- No automatic bypass of all file-level confidentiality rules.
+
+## 15.3 Centralized permission service
+
+Create a dedicated permission service.
+
+Suggested methods:
+
+check_file_ownership()
+
+check_user_permission()
+
+can_view_file()
+
+can_download_file()
+
+can_share_file()
+
+can_delete_file()
+
+can_update_permission()
+
+validate_share_access()
+
+Use the service consistently across all relevant endpoints.
+
+## 15.4 Authorization enforcement
+
+Check permissions on:
+
+- File details.
+- File downloads.
+- File deletion.
+- File sharing.
+- Share modification.
+- Permission updates.
+- Folder access.
+- Shared-link access.
+
+Prevent:
+- Insecure Direct Object Reference.
+- Unauthorized file enumeration.
+- Privilege escalation.
+- Ownership manipulation.
+- Unauthorized permission changes.
+- Expired-link reuse.
+- Revoked-link reuse.
+
+Never trust owner IDs or role information submitted by the frontend.
+
+Derive the authenticated identity from the validated backend authentication context.
+
+---
+
+# 16. DATABASE EXTENSIONS FOR MILESTONE 2
+
+Extend the PostgreSQL schema with the following entities.
+
+## Encryption Metadata
+
+Store:
+- File ID.
+- Algorithm.
+- Nonce.
+- Wrapped DEK.
+- Key version.
+- Encryption format/version.
+- Creation timestamp.
+
+## File Permissions
+
+Store:
+- File ID.
+- User ID.
+- Permission level.
+- Granted by.
+- Created timestamp.
+- Updated timestamp.
+
+## Shares
+
+Store:
+- Share ID.
+- File ID.
+- Creator ID.
+- Recipient ID, if user-specific.
+- Token hash, if link-based.
+- Permission level.
+- Expiration timestamp.
+- Maximum downloads.
+- Download count.
+- Revocation status.
+- Created timestamp.
+
+## File Versions
+
+Store:
+- Version ID.
+- File ID.
+- Version number.
+- Storage object key.
+- Encryption metadata association.
+- Uploaded by.
+- Created timestamp.
+
+Use proper indexes and constraints.
+
+Use Alembic migrations.
+
+Do not recreate the database or destroy Milestone 1 data when adding new migrations.
+
+Keep encryption metadata and file records transactionally consistent.
+
+---
+
+# 17. FRONTEND REQUIREMENTS THROUGH MILESTONE 2
+
+Build the complete frontend using React.js or Next.js and Tailwind CSS.
+
+Use Axios for API communication.
+
+Implement a consistent enterprise interface.
+
+## Required pages
+
+### Authentication
+- Login.
+- Registration.
+
+### Main application
+- Dashboard.
+- My Files.
+- Folder Explorer.
+- File Upload.
+- File Details.
+
+### Sharing
+- Share File.
+- Shared With Me.
+- Shared By Me.
+- Share Management.
+- Link Access.
+
+### Account
+- User Profile.
+- Account Settings.
+
+### Administration
+- User Management.
+- Role Management.
+
+## Dashboard requirements
+
+Display actual data:
+
+- Total files.
+- Storage usage.
+- Recent uploads.
+- Recent activity if available.
+- Shared files.
+- Available storage quota.
+
+Do not fabricate metrics.
+
+## File management interface
+
+Implement:
+- File table/grid.
+- Search.
+- Filters.
+- File type indicators.
+- Upload progress.
+- File details.
+- Download.
+- Delete.
+- Folder navigation.
+
+## Sharing interface
+
+Implement:
+- User selection.
+- Permission controls.
+- Expiration selection.
+- Download restrictions.
+- Link generation.
+- Link copying.
+- Share revocation.
+
+## User experience
+
+Include:
+- Loading states.
+- Error states.
+- Success messages.
+- Form validation.
+- Empty states.
+- Responsive design.
+- Reusable components.
+
+Do not make UI controls decorative.
+
+Every button must perform its advertised operation through a real backend integration.
+
+---
+
+# PART D — TESTING AND VERIFICATION
+
+# 18. UNIT TESTING
+
+Use pytest.
+
+Test individual services.
+
+### Authentication
+- Password hashing.
+- Password verification.
+- JWT generation.
+- JWT expiration.
+- Refresh token validation.
+
+### Encryption
+- Key generation.
+- Encryption.
+- Decryption.
+- Tamper detection.
+- Incorrect key handling.
+- Nonce handling.
+- Key wrapping.
+- Key unwrapping.
+
+### Permissions
+- Ownership.
+- Viewer permissions.
+- Downloader permissions.
+- Editor permissions.
+- Unauthorized operations.
+
+### Sharing
+- Token generation.
+- Token hashing.
+- Token validation.
+- Expiration.
+- Revocation.
+- Download limits.
+
+# 19. INTEGRATION TESTING
+
+Test complete workflows.
+
+1. Register Alice.
+2. Register Bob.
+3. Authenticate Alice.
+4. Authenticate Bob.
+5. Alice uploads a file.
+6. Backend encrypts the file.
+7. Cloud storage receives ciphertext.
+8. PostgreSQL receives file metadata and wrapped encryption metadata.
+9. Alice downloads her file.
+10. Backend decrypts it.
+11. Verify downloaded content matches the original.
+12. Alice shares the file with Bob.
+13. Bob accesses the shared file.
+14. Bob downloads the file if authorized.
+15. Alice revokes access.
+16. Bob attempts to download again.
+17. Backend rejects Bob's request.
+
+# 20. SECURITY TESTING
+
+Test the following scenarios:
+
+- Unauthenticated file access.
+- Invalid JWT.
+- Expired JWT.
+- Unauthorized file downloads.
+- IDOR attempts.
+- Invalid file uploads.
+- Path traversal.
+- Malicious filenames.
+- Corrupted ciphertext.
+- Invalid encryption keys.
+- Invalid share tokens.
+- Expired share links.
+- Revoked share links.
+- Download-limit bypass.
+- Permission escalation.
+- Unauthorized file deletion.
+- Unauthorized sharing.
+- Concurrent download requests.
+
+For every security test, verify the expected failure behavior.
+
+Do not claim security has been implemented merely because code exists.
+
+# 21. END-TO-END ACCEPTANCE TEST
+
+The final application must pass the following practical demonstration.
+
+Create two users:
+
+Alice: File owner.
+
+Bob: Recipient.
+
+Perform these operations:
+
+1. Alice registers.
+2. Bob registers.
+3. Alice logs in.
+4. Bob logs in.
+5. Alice uploads a PDF.
+6. FastAPI validates the PDF.
+7. FastAPI generates a unique AES-256 encryption key.
+8. FastAPI encrypts the PDF.
+9. FastAPI wraps the encryption key.
+10. The encrypted object is stored in private cloud storage.
+11. File and encryption metadata are stored in PostgreSQL.
+12. Alice views her file in the dashboard.
+13. Alice downloads the file.
+14. FastAPI authorizes the request.
+15. FastAPI retrieves the encrypted object.
+16. FastAPI decrypts and verifies it.
+17. Alice receives the original file.
+18. Alice shares the file with Bob.
+19. Alice grants Bob download permission.
+20. Bob logs in and accesses the shared file.
+21. Bob downloads the file.
+22. Bob receives the correct original file.
+23. Alice revokes Bob's access.
+24. Bob attempts another download.
+25. FastAPI rejects the request.
+
+Also demonstrate:
+
+- Expired links.
+- Invalid links.
+- Unauthorized access.
+- Corrupted encrypted files.
+- Download restrictions.
+
+The complete workflow must operate through the actual frontend, backend, databases, and cloud storage.
+
+---
+
+# PART E — DEVELOPMENT AND EXECUTION STANDARDS
+
+# 22. DEVELOPMENT METHODOLOGY
+
+Implement the application incrementally.
+
+Do not generate the entire project as one enormous response.
+
+Follow this exact sequence:
+
+PHASE 0:
+- Architecture.
+- Repository initialization.
+- Directory structure.
+- Dependencies.
+- Configuration.
+- Database connections.
+
+MILESTONE 1:
+- PostgreSQL schema.
+- SQLAlchemy.
+- Alembic.
+- FastAPI initialization.
+- React/Next.js initialization.
+- Authentication.
+- JWT.
+- RBAC.
+- File uploads.
+- Folder management.
+- File metadata.
+- File dashboard.
+
+MILESTONE 2:
+- AES-256-GCM.
+- Envelope encryption.
+- Key management.
+- Cloud storage.
+- Encrypted upload.
+- Encrypted retrieval.
+- Secure sharing.
+- Temporary links.
+- Permissions.
+- Authorization.
+- End-to-end testing.
+
+Do not skip phases.
+
+Do not jump directly to encryption before establishing the necessary authentication and file-management foundations.
+
+# 23. CODE QUALITY REQUIREMENTS
+
+Mandatory rules:
+
+1. Generate actual executable code.
+2. Avoid pseudocode.
+3. Avoid fake implementations.
+4. Avoid placeholder business logic.
+5. Avoid hardcoded credentials.
+6. Avoid hardcoded user records.
+7. Avoid fabricated analytics.
+8. Avoid unnecessary duplication.
+9. Avoid oversized route handlers.
+10. Avoid exposing internal errors.
+11. Use type hints.
+12. Use meaningful variable and function names.
+13. Use centralized configuration.
+14. Use proper exception handling.
+15. Use proper database transactions.
+16. Use reusable services.
+17. Maintain frontend/backend compatibility.
+18. Maintain database migration consistency.
+19. Do not silently change the architecture.
+20. Test every critical workflow.
+
+When an external service requires credentials, implement the actual integration and provide the exact configuration instructions. Do not pretend that a cloud operation succeeded without connecting to the service.
+
+# 24. DEPENDENCY MANAGEMENT
+
+Create and maintain:
+
+Backend:
+- requirements.txt
+
+Frontend:
+- package.json
+- package-lock.json or the lockfile appropriate to the existing package manager.
+
+Use compatible dependency versions.
+
+Do not repeatedly install unnecessary dependencies.
+
+Do not introduce packages without explaining their purpose.
+
+# 25. DOCKER AND LOCAL EXECUTION
+
+Prepare Docker configuration for the completed application.
+
+Support separate services for:
+
+- Backend.
+- Frontend.
+- PostgreSQL.
+- MongoDB.
+- Redis.
+
+Cloud storage should remain external.
+
+Provide Docker Compose configuration for local development.
+
+Provide commands to:
+
+- Build the services.
+- Start the services.
+- Stop the services.
+- Run migrations.
+- View logs.
+- Run tests.
+
+Do not make the application dependent on cloud credentials merely to start the backend or frontend health checks.
+
+Cloud-dependent workflows should report a clear configuration error if cloud credentials are unavailable.
+
+# 26. DOCUMENTATION
+
+Prepare a README containing:
+
+1. Project introduction.
+2. Architecture.
+3. Technology stack.
+4. Directory structure.
+5. Prerequisites.
+6. Environment setup.
+7. Database configuration.
+8. Backend installation.
+9. Frontend installation.
+10. Database migration instructions.
+11. Cloud storage configuration.
+12. Encryption architecture.
+13. Authentication architecture.
+14. Sharing workflow.
+15. API documentation.
+16. Testing instructions.
+17. Docker execution.
+18. Troubleshooting.
+
+Include a clear explanation of how server-side AES-256 encryption and key management work.
+
+# PART F — FINAL DELIVERY EXPECTATIONS
+
+# 27. MILESTONE 1 COMPLETION CRITERIA
+
+Do not proceed to Milestone 2 until the following foundations are functional:
+
+- [ ] Project structure established.
+- [ ] FastAPI backend running.
+- [ ] React/Next.js frontend running.
+- [ ] PostgreSQL connected.
+- [ ] MongoDB connected.
+- [ ] Redis connected.
+- [ ] SQLAlchemy configured.
+- [ ] Alembic configured.
+- [ ] User registration working.
+- [ ] User login working.
+- [ ] JWT authentication working.
+- [ ] Password hashing working.
+- [ ] RBAC implemented.
+- [ ] Secure file upload working.
+- [ ] File metadata persisted.
+- [ ] Folder management working.
+- [ ] File listing and search working.
+- [ ] File management dashboard integrated.
+- [ ] Unauthorized file access rejected.
+
+# 28. MILESTONE 2 COMPLETION CRITERIA
+
+- [ ] AES-256-GCM encryption implemented.
+- [ ] Unique encryption key per file.
+- [ ] Nonce management implemented.
+- [ ] Envelope encryption implemented.
+- [ ] Key management service implemented.
+- [ ] Encryption metadata persisted.
+- [ ] Private cloud storage configured.
+- [ ] Encrypted object upload working.
+- [ ] Plaintext not stored in cloud storage.
+- [ ] Encrypted object retrieval working.
+- [ ] Secure decryption working.
+- [ ] Integrity verification working.
+- [ ] Secure download endpoint implemented.
+- [ ] File-sharing system implemented.
+- [ ] User-to-user sharing working.
+- [ ] Secure share links working.
+- [ ] Link expiration working.
+- [ ] Link revocation working.
+- [ ] Download restrictions working.
+- [ ] Resource-level permissions working.
+- [ ] Unauthorized access rejected.
+- [ ] Frontend sharing interface integrated.
+- [ ] End-to-end tests passing.
+
+# 29. HOW YOU MUST WORK WITH ME
+
+I want to build and understand this project, not just receive a massive code dump.
+
+Therefore:
+
+1. First inspect the entire current workspace.
+2. If the workspace is empty, initialize the project from scratch.
+3. Present the architecture and implementation roadmap.
+4. Start Phase 0.
+5. Implement one coherent module at a time.
+6. Explain the purpose of each important file.
+7. Show the exact files created or modified.
+8. Provide complete code for every implemented file.
+9. Explain dependencies and configuration.
+10. Give exact commands to execute and verify the implementation.
+11. Run available tests after each meaningful implementation stage.
+12. Fix discovered errors before proceeding.
+13. Maintain a record of completed and pending requirements.
+14. Never claim that an integration is working without verification.
+
+If a tool, cloud credential, or external service is unavailable, clearly identify what remains unverified.
+
+Do not repeatedly ask me to approve every small implementation decision. Make sensible engineering decisions within the PDF's requirements and document them.
+
+If an important decision could change the architecture or incur external costs, explain it before proceeding.
+
+# 30. FIRST ACTION
+
+Begin by examining the attached TrustShare PDF and the current project workspace.
+
+Then produce:
+
+1. A concise interpretation of the project.
+2. The complete system architecture.
+3. The final folder structure.
+4. The database schema and relationships.
+5. The authentication and authorization design.
+6. The encryption and cloud-storage design.
+7. The frontend page structure.
+8. The dependency list.
+9. A phased implementation plan from project initialization through Milestone 2.
+
+After presenting this, immediately begin Phase 0 implementation.
+
+Do not stop after generating documentation or architecture diagrams.
+
+Your final responsibility is a working TrustShare application that satisfies every Milestone 1 and Milestone 2 acceptance criterion.
+
+---
+
+# FINAL NON-NEGOTIABLE INSTRUCTION
+
+The uploaded PDF is the project's source of truth.
+
+Implement TrustShare from scratch through Milestone 2, preserving its prescribed technology stack and functional requirements.
+
+Do not skip Milestone 1.
+
+Do not implement only Milestone 2.
+
+Do not replace the frontend with Streamlit.
+
+Do not replace FastAPI with another backend.
+
+Do not replace PostgreSQL, MongoDB, or Redis.
+
+Do not substitute simulated encryption, fake cloud storage, or frontend-only authorization for actual implementations.
+
+**DELIVER A COMPLETE, INTEGRATED, TESTED APPLICATION FROM PROJECT INITIALIZATION THROUGH MILESTONE 2.**

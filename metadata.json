@@ -1,0 +1,6 @@
+{
+  "name": "TrustShare",
+  "description": "Enterprise-grade encrypted file-sharing and digital collaboration management platform with AES-256-GCM server-side envelope encryption, RBAC, and controlled temporary sharing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
