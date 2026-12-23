@@ -2,19 +2,15 @@ import base64
 import os
 import secrets
 from functools import lru_cache
-from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-BACKEND_DIR = Path(__file__).resolve().parents[2]
-DEFAULT_ENV_FILE = BACKEND_DIR / ".env"
-
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=(".env", str(DEFAULT_ENV_FILE)),
+        env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
         case_sensitive=False,
@@ -22,7 +18,7 @@ class Settings(BaseSettings):
 
     ENVIRONMENT: Literal["development", "test", "staging", "production"] = "development"
     APP_NAME: str = "TrustShare"
-    APP_VERSION: str = "2.0.0"
+    APP_VERSION: str = "3.0.0"
     API_V1_PREFIX: str = "/api/v1"
     CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000"
 
@@ -33,6 +29,7 @@ class Settings(BaseSettings):
     )
     MONGODB_URL: str = "mongodb://localhost:27017"
     MONGODB_DB_NAME: str = "trustshare_audit"
+    MONGODB_AUDIT_RETENTION_DAYS: int = 365
     REDIS_URL: str = "redis://localhost:6379/0"
 
     # Security & JWT
@@ -54,8 +51,26 @@ class Settings(BaseSettings):
     AWS_SECRET_ACCESS_KEY: str = ""
     AWS_S3_BUCKET_NAME: str = ""
     AWS_S3_ENDPOINT_URL: str = ""
-    AWS_S3_ACL: str = ""
     LOCAL_VAULT_PATH: str = "./storage_vault"
+
+    # SMTP Email Notifications (optional; failures never block core workflows)
+    SMTP_ENABLED: bool = False
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USERNAME: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM_EMAIL: str = "noreply@trustshare.local"
+    SMTP_USE_TLS: bool = True
+    SMTP_TIMEOUT_SECONDS: int = 5
+
+    # Rule-based Security Alert Thresholds
+    SECURITY_WINDOW_SECONDS: int = 300
+    ALERT_FAILED_LOGIN_THRESHOLD: int = 3
+    ALERT_UNAUTHORIZED_ACCESS_THRESHOLD: int = 2
+    ALERT_EXPIRED_LINK_THRESHOLD: int = 2
+    ALERT_REVOKED_LINK_THRESHOLD: int = 1
+    ALERT_UNUSUAL_DOWNLOAD_THRESHOLD: int = 10
+    ALERT_ABNORMAL_SHARING_THRESHOLD: int = 10
 
     # Policies
     MAX_UPLOAD_SIZE_BYTES: int = 104_857_600  # 100 MiB
