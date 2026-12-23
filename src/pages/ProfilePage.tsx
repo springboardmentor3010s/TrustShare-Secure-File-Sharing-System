@@ -1,15 +1,26 @@
 import React, {useState} from 'react';
+import {useNavigate} from 'react-router-dom';
 import {AppLayout} from '../components/AppLayout';
 import {useAuth} from '../context/AuthContext';
+import {useToast} from '../context/ToastContext';
 import {apiClient, extractApiError} from '../services/apiClient';
 import {formatBytes, formatDateTime} from '../utils/format';
 
 export function ProfilePage() {
-  const {user, refreshUser} = useAuth();
+  const {user, refreshUser, logout} = useAuth();
+  const {showToast} = useToast();
+  const navigate = useNavigate();
+
   const [fullName, setFullName] = useState(user?.full_name || '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
+
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [changingPw, setChangingPw] = useState(false);
+  const [pwError, setPwError] = useState<string | null>(null);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -27,59 +38,150 @@ export function ProfilePage() {
     }
   };
 
+  const handlePasswordChange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwError(null);
+    if (newPassword !== confirmPassword) {
+      setPwError('New password and confirmation do not match.');
+      return;
+    }
+    setChangingPw(true);
+    try {
+      await apiClient.patch('/users/me/password', {
+        current_password: currentPassword,
+        new_password: newPassword,
+      });
+      showToast('Password updated. Please sign in with your new password.', 'success');
+      await logout();
+      navigate('/login', {replace: true});
+    } catch (err) {
+      setPwError(extractApiError(err, 'Could not change password.'));
+    } finally {
+      setChangingPw(false);
+    }
+  };
+
   return (
     <AppLayout title="Account Settings" breadcrumb="Profile">
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <section className="lg:col-span-2 bg-white border border-slate-200 rounded-lg p-6">
-          <h2 className="text-sm font-semibold text-slate-900">User Profile</h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Update your display name for collaborator sharing records.
-          </p>
+        <div className="lg:col-span-2 space-y-6">
+          <section className="bg-white border border-slate-200 rounded-lg p-6">
+            <h2 className="text-sm font-semibold text-slate-900">User Profile</h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Update your display name for collaborator sharing records.
+            </p>
 
-          <form onSubmit={handleSave} className="mt-5 space-y-4 max-w-md">
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">Full Name</label>
-              <input
-                type="text"
-                required
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md text-slate-900"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">Email Address</label>
-              <input
-                type="email"
-                readOnly
-                value={user?.email || ''}
-                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-md text-slate-600 font-mono"
-              />
-            </div>
-
-            {savedMsg && (
-              <div className="p-3 text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-md">
-                {savedMsg}
+            <form onSubmit={handleSave} className="mt-5 space-y-4 max-w-md">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">Full Name</label>
+                <input
+                  type="text"
+                  required
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md text-slate-900"
+                />
               </div>
-            )}
-            {error && (
-              <div className="p-3 text-xs text-red-700 bg-red-50 border border-red-200 rounded-md">
-                {error}
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Email Address
+                </label>
+                <input
+                  type="email"
+                  readOnly
+                  value={user?.email || ''}
+                  className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-md text-slate-600 font-mono"
+                />
               </div>
-            )}
 
-            <button
-              type="submit"
-              disabled={saving}
-              className="px-4 py-2 text-xs font-medium text-white bg-slate-900 rounded-md hover:bg-slate-800 disabled:opacity-60 cursor-pointer"
-            >
-              {saving ? 'Saving...' : 'Save Changes'}
-            </button>
-          </form>
-        </section>
+              {savedMsg && (
+                <div className="p-3 text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-md">
+                  {savedMsg}
+                </div>
+              )}
+              {error && (
+                <div className="p-3 text-xs text-red-700 bg-red-50 border border-red-200 rounded-md">
+                  {error}
+                </div>
+              )}
 
-        <section className="bg-white border border-slate-200 rounded-lg p-6">
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-4 py-2 text-xs font-medium text-white bg-slate-900 rounded-md hover:bg-slate-800 disabled:opacity-60 cursor-pointer"
+              >
+                {saving ? 'Saving...' : 'Save Changes'}
+              </button>
+            </form>
+          </section>
+
+          <section className="bg-white border border-slate-200 rounded-lg p-6">
+            <h2 className="text-sm font-semibold text-slate-900">Change Password</h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Changing your password revokes your current session immediately and notifies your inbox.
+            </p>
+
+            <form onSubmit={handlePasswordChange} className="mt-5 space-y-4 max-w-md">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Current Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md text-slate-900"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                  New Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md text-slate-900"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Confirm New Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md text-slate-900"
+                />
+              </div>
+
+              {pwError && (
+                <div className="p-3 text-xs text-red-700 bg-red-50 border border-red-200 rounded-md">
+                  {pwError}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={changingPw}
+                className="px-4 py-2 text-xs font-medium text-white bg-slate-900 rounded-md hover:bg-slate-800 disabled:opacity-60 cursor-pointer"
+              >
+                {changingPw ? 'Updating...' : 'Update Password'}
+              </button>
+            </form>
+          </section>
+        </div>
+
+        <section className="bg-white border border-slate-200 rounded-lg p-6 self-start">
           <h2 className="text-sm font-semibold text-slate-900 mb-4">Role &amp; Vault Quota</h2>
           {user && (
             <dl className="divide-y divide-slate-100 text-xs">
