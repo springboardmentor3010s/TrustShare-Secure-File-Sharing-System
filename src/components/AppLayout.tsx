@@ -1,6 +1,9 @@
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {Link, useLocation, useNavigate} from 'react-router-dom';
 import {
+  Activity,
+  BarChart3,
+  Bell,
   FolderOpen,
   LayoutDashboard,
   LogOut,
@@ -13,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import {useAuth} from '../context/AuthContext';
+import {apiClient} from '../services/apiClient';
 import {formatBytes} from '../utils/format';
 
 const ADMIN_ROLES = new Set(['Super Admin', 'Organization Admin']);
@@ -29,16 +33,36 @@ export function AppLayout({title, breadcrumb, onQuickUpload, children}: AppLayou
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   const isAdmin = Boolean(user && ADMIN_ROLES.has(user.role.name));
   const usedPct = user
     ? Math.min(100, Math.round((user.storage_used_bytes / Math.max(1, user.storage_quota_bytes)) * 100))
     : 0;
 
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    apiClient
+      .get<{unread_count: number}>('/notifications/unread-count')
+      .then((res) => {
+        if (active) setUnreadCount(res.data.unread_count);
+      })
+      .catch(() => {
+        // non-blocking
+      });
+    return () => {
+      active = false;
+    };
+  }, [user, location.pathname]);
+
   const navItems = [
     {to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard},
     {to: '/files', label: 'My Files', icon: FolderOpen},
     {to: '/shared', label: 'Shared Files', icon: Share2},
+    {to: '/analytics', label: 'Analytics', icon: BarChart3},
+    {to: '/activity', label: 'Activity History', icon: Activity},
+    {to: '/notifications', label: 'Notifications', icon: Bell, badge: unreadCount},
     {to: '/profile', label: 'Account Settings', icon: UserIcon},
     ...(isAdmin ? [{to: '/admin', label: 'Administration', icon: Shield}] : []),
   ];
@@ -70,14 +94,25 @@ export function AppLayout({title, breadcrumb, onQuickUpload, children}: AppLayou
               key={item.to}
               to={item.to}
               onClick={() => setMobileOpen(false)}
-              className={`flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md transition-colors whitespace-nowrap ${
+              className={`flex items-center justify-between gap-2 px-3 py-2 text-sm font-medium rounded-md transition-colors whitespace-nowrap ${
                 active
                   ? 'bg-slate-900 text-white'
                   : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
               }`}
             >
-              <Icon className="h-4 w-4 shrink-0" />
-              <span className="truncate">{item.label}</span>
+              <span className="flex items-center gap-3 min-w-0">
+                <Icon className="h-4 w-4 shrink-0" />
+                <span className="truncate">{item.label}</span>
+              </span>
+              {typeof item.badge === 'number' && item.badge > 0 && (
+                <span
+                  className={`font-mono tabular-nums text-[11px] font-semibold px-1.5 py-0.5 rounded-sm ${
+                    active ? 'bg-white/20 text-white' : 'bg-blue-50 text-blue-700'
+                  }`}
+                >
+                  {item.badge > 99 ? '99+' : item.badge}
+                </span>
+              )}
             </Link>
           );
         })}
@@ -172,7 +207,17 @@ export function AppLayout({title, breadcrumb, onQuickUpload, children}: AppLayou
             </div>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <Link
+              to="/notifications"
+              className="relative p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors"
+              aria-label="Notifications"
+            >
+              <Bell className="h-4 w-4" />
+              {unreadCount > 0 && (
+                <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-blue-700" />
+              )}
+            </Link>
             {onQuickUpload ? (
               <button
                 type="button"

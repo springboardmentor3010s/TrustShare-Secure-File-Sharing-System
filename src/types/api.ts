@@ -181,3 +181,128 @@ export interface ShareAccessInfo {
   remaining_downloads: number | null;
   can_download: boolean;
 }
+
+export interface AuditLogItem {
+  event_id: string;
+  action: string;
+  actor_id: string | null;
+  actor_email: string | null;
+  resource_type: string | null;
+  resource_id: string | null;
+  outcome: string;
+  ip_address: string | null;
+  user_agent: string | null;
+  details: Record<string, unknown>;
+  timestamp: string;
+}
+
+export interface NotificationItem {
+  id: string;
+  user_id: string;
+  category: string;
+  title: string;
+  message: string;
+  resource_type: string | null;
+  resource_id: string | null;
+  is_read: boolean;
+  read_at: string | null;
+  created_at: string;
+}
+
+export interface SecurityAlertItem {
+  id: string;
+  rule_code: string;
+  title: string;
+  description: string;
+  severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL' | string;
+  status: 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED' | 'DISMISSED' | string;
+  user_id: string | null;
+  user_email: string | null;
+  resource_type: string | null;
+  resource_id: string | null;
+  source_ip: string | null;
+  trigger_count: number;
+  acknowledged_by: string | null;
+  acknowledged_at: string | null;
+  resolved_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface UserAnalytics {
+  total_files: number;
+  storage_used_bytes: number;
+  storage_quota_bytes: number;
+  shared_by_me_count: number;
+  shared_with_me_count: number;
+  active_share_links_count: number;
+  expiring_share_links_count: number;
+  unread_notifications_count: number;
+  recent_downloads: AuditLogItem[];
+  recent_activity: AuditLogItem[];
+  recent_notifications: Array<{
+    id: string;
+    category: string;
+    title: string;
+    message: string;
+    is_read: boolean;
+    created_at: string;
+  }>;
+}
+
+export interface FileAnalytics {
+  total_files: number;
+  total_encrypted_storage_bytes: number;
+  total_shares: number;
+  active_shares: number;
+  file_type_distribution: Array<{category: string; count: number; size_bytes: number}>;
+  activity_timeline: Array<{date: string; uploads: number; downloads: number; previews: number}>;
+  most_accessed_files: Array<{file_id: string; count: number}>;
+}
+
+export interface SecurityAnalytics {
+  successful_logins: number;
+  failed_logins: number;
+  unauthorized_access_attempts: number;
+  open_security_alerts: number;
+  total_security_alerts: number;
+  revoked_sharing_permissions: number;
+  expired_sharing_links: number;
+  login_timeline: Array<{
+    date: string;
+    successful_logins: number;
+    failed_logins: number;
+    unauthorized_attempts: number;
+    alerts: number;
+  }>;
+  recent_security_events: AuditLogItem[];
+}
+
+export interface AdminAnalytics {
+  total_users: number;
+  active_users: number;
+  suspended_users: number;
+  total_files: number;
+  total_storage_bytes: number;
+  total_shares: number;
+  active_shares: number;
+  open_security_alerts: number;
+  total_notifications: number;
+  recent_admin_activities: AuditLogItem[];
+  system_health: {
+    relational_db: string;
+    audit_mongodb: {status: string; mode: string};
+    cache_redis: {status: string; mode: string};
+    storage_provider: string;
+    smtp_enabled: boolean;
+  };
+}
+
+export interface StorageAnalytics {
+  total_quota_bytes: number;
+  total_used_bytes: number;
+  available_bytes: number;
+  utilization_percent: number;
+  storage_by_category: Array<{category: string; size_bytes: number}>;
+  top_users: Array<{name: string; email: string; quota_bytes: number; used_bytes: number}>;
+}
