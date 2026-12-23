@@ -1,0 +1,17 @@
+.git
+.gitignore
+node_modules
+dist
+backend/.venv
+backend/**/__pycache__
+backend/**/*.pyc
+backend/**/*.db
+backend/storage_vault
+backend/.pytest_cache
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+*.md

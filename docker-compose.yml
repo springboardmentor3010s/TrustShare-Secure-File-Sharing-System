@@ -2,12 +2,13 @@ services:
   postgres:
     image: postgres:16-alpine
     container_name: trustshare_postgres
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-trustshare}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-trustshare_dev_password}
       POSTGRES_DB: ${POSTGRES_DB:-trustshare}
-    ports:
-      - "5432:5432"
+    expose:
+      - "5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -19,8 +20,9 @@ services:
   mongodb:
     image: mongo:7.0
     container_name: trustshare_mongodb
-    ports:
-      - "27017:27017"
+    restart: unless-stopped
+    expose:
+      - "27017"
     volumes:
       - mongo_data:/data/db
     healthcheck:
@@ -32,9 +34,10 @@ services:
   redis:
     image: redis:7.4-alpine
     container_name: trustshare_redis
+    restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
-    ports:
-      - "6379:6379"
+    expose:
+      - "6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -48,23 +51,47 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     container_name: trustshare_backend
+    restart: unless-stopped
     env_file:
-      - ./backend/.env.example
+      - path: ./backend/.env
+        required: false
+      - path: ./backend/.env.example
+        required: true
     environment:
       ENVIRONMENT: ${ENVIRONMENT:-development}
       DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-trustshare}:${POSTGRES_PASSWORD:-trustshare_dev_password}@postgres:5432/${POSTGRES_DB:-trustshare}
       MONGODB_URL: mongodb://mongodb:27017
+      MONGODB_DB_NAME: ${MONGODB_DB_NAME:-trustshare_audit}
+      MONGODB_AUDIT_RETENTION_DAYS: ${MONGODB_AUDIT_RETENTION_DAYS:-365}
       REDIS_URL: redis://redis:6379/0
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-only-override-in-production-env}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-}
+      KEY_PROVIDER: ${KEY_PROVIDER:-local}
       ENCRYPTION_MASTER_KEY: ${ENCRYPTION_MASTER_KEY:-}
+      AWS_KMS_KEY_ID: ${AWS_KMS_KEY_ID:-}
       STORAGE_PROVIDER: ${STORAGE_PROVIDER:-local}
       AWS_REGION: ${AWS_REGION:-us-east-1}
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
       AWS_S3_BUCKET_NAME: ${AWS_S3_BUCKET_NAME:-}
+      AWS_S3_ENDPOINT_URL: ${AWS_S3_ENDPOINT_URL:-}
+      LOCAL_VAULT_PATH: /app/storage_vault
+      SMTP_ENABLED: ${SMTP_ENABLED:-false}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-noreply@trustshare.local}
+      SMTP_USE_TLS: ${SMTP_USE_TLS:-true}
+      SECURITY_WINDOW_SECONDS: ${SECURITY_WINDOW_SECONDS:-300}
+      ALERT_FAILED_LOGIN_THRESHOLD: ${ALERT_FAILED_LOGIN_THRESHOLD:-3}
+      ALERT_UNAUTHORIZED_ACCESS_THRESHOLD: ${ALERT_UNAUTHORIZED_ACCESS_THRESHOLD:-2}
+      ALERT_EXPIRED_LINK_THRESHOLD: ${ALERT_EXPIRED_LINK_THRESHOLD:-2}
+      ALERT_REVOKED_LINK_THRESHOLD: ${ALERT_REVOKED_LINK_THRESHOLD:-1}
+      ALERT_UNUSUAL_DOWNLOAD_THRESHOLD: ${ALERT_UNUSUAL_DOWNLOAD_THRESHOLD:-10}
+      ALERT_ABNORMAL_SHARING_THRESHOLD: ${ALERT_ABNORMAL_SHARING_THRESHOLD:-10}
       ALLOW_DEV_FALLBACKS: "false"
-    ports:
-      - "8000:8000"
+    expose:
+      - "8000"
     volumes:
       - vault_data:/app/storage_vault
     depends_on:
@@ -74,6 +101,12 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
 
   frontend:
     build:
@@ -82,10 +115,17 @@ services:
       args:
         VITE_API_BASE_URL: /api/v1
     container_name: trustshare_frontend
+    restart: unless-stopped
     ports:
-      - "3000:80"
+      - "${FRONTEND_PORT:-3000}:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
 
 volumes:
   postgres_data:
