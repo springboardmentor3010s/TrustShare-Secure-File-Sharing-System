@@ -18,7 +18,9 @@ os.environ["STORAGE_PROVIDER"] = "local"
 os.environ["ALLOW_DEV_FALLBACKS"] = "true"
 
 from app.core.config import get_settings  # noqa: E402
+from app.database.mongodb import mongo_store  # noqa: E402
 from app.database.postgres import get_db  # noqa: E402
+from app.database.redis import redis_store  # noqa: E402
 from app.database.seed import seed_roles  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.models import Base  # noqa: E402
@@ -33,6 +35,8 @@ def test_env(tmp_path) -> Generator[dict, None, None]:
     os.environ["DATABASE_URL"] = f"sqlite:///{db_file}"
     os.environ["LOCAL_VAULT_PATH"] = str(vault_dir)
     get_settings.cache_clear()
+    mongo_store.reset_fallback_for_tests()
+    redis_store.reset_fallback_for_tests()
 
     engine = create_engine(
         f"sqlite:///{db_file}",
