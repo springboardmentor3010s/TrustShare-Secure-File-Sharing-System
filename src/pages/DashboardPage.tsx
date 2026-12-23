@@ -1,16 +1,17 @@
 import {useCallback, useEffect, useState} from 'react';
 import {Link} from 'react-router-dom';
-import {ArrowRight, Download, FileText, Lock, Share2} from 'lucide-react';
+import {ArrowRight, BarChart3, Bell, Download, FileText, Lock} from 'lucide-react';
 import {AppLayout} from '../components/AppLayout';
 import {UploadModal} from '../components/UploadModal';
 import {useAuth} from '../context/AuthContext';
 import {apiClient, extractApiError} from '../services/apiClient';
-import type {DashboardMetrics, Folder} from '../types/api';
+import type {DashboardMetrics, Folder, UserAnalytics} from '../types/api';
 import {formatBytes, formatDateTime, triggerBlobDownload} from '../utils/format';
 
 export function DashboardPage() {
   const {refreshUser} = useAuth();
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
+  const [userAnalytics, setUserAnalytics] = useState<UserAnalytics | null>(null);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -20,12 +21,14 @@ export function DashboardPage() {
     setLoading(true);
     setError(null);
     try {
-      const [dashRes, foldersRes] = await Promise.all([
+      const [dashRes, foldersRes, uaRes] = await Promise.all([
         apiClient.get<DashboardMetrics>('/files/dashboard'),
         apiClient.get<Folder[]>('/folders/', {params: {all_folders: true}}),
+        apiClient.get<UserAnalytics>('/analytics/user'),
       ]);
       setMetrics(dashRes.data);
       setFolders(foldersRes.data);
+      setUserAnalytics(uaRes.data);
     } catch (err) {
       setError(extractApiError(err, 'Failed to load dashboard metrics.'));
     } finally {
@@ -94,33 +97,50 @@ export function DashboardPage() {
             </div>
 
             <div className="bg-white border border-slate-200 rounded-lg p-5">
-              <p className="text-xs font-medium text-slate-500">Shared By Me</p>
+              <p className="text-xs font-medium text-slate-500">Active Share Links</p>
               <p className="mt-2 text-2xl font-semibold text-slate-900 font-mono tabular-nums">
-                {metrics.shared_by_me_count}
+                {userAnalytics?.active_share_links_count ?? metrics.shared_by_me_count}
               </p>
-              <p className="mt-1 text-xs text-slate-500">Active outbound shares</p>
+              <p className="mt-1 text-xs text-slate-500 font-mono tabular-nums">
+                {userAnalytics?.expiring_share_links_count ?? 0} expiring within 48h
+              </p>
             </div>
 
             <div className="bg-white border border-slate-200 rounded-lg p-5">
-              <p className="text-xs font-medium text-slate-500">Shared With Me</p>
+              <p className="text-xs font-medium text-slate-500">Unread Notifications</p>
               <p className="mt-2 text-2xl font-semibold text-slate-900 font-mono tabular-nums">
-                {metrics.shared_with_me_count}
+                {userAnalytics?.unread_notifications_count ?? 0}
               </p>
-              <p className="mt-1 text-xs text-slate-500">Authorized inbound access</p>
+              <Link
+                to="/notifications"
+                className="mt-1 inline-flex items-center gap-1 text-xs text-blue-700 hover:underline"
+              >
+                <Bell className="h-3 w-3" />
+                Open inbox
+              </Link>
             </div>
           </section>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <section className="lg:col-span-2 bg-white border border-slate-200 rounded-lg overflow-hidden">
-              <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+              <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
                 <h2 className="text-sm font-semibold text-slate-900">Recent Encrypted Uploads</h2>
-                <Link
-                  to="/files"
-                  className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 hover:underline whitespace-nowrap"
-                >
-                  View all files
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
+                <div className="flex items-center gap-4">
+                  <Link
+                    to="/analytics"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900 whitespace-nowrap"
+                  >
+                    <BarChart3 className="h-3.5 w-3.5" />
+                    Analytics
+                  </Link>
+                  <Link
+                    to="/files"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 hover:underline whitespace-nowrap"
+                  >
+                    View all files
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
               </div>
 
               {metrics.recent_files.length === 0 ? (
@@ -190,16 +210,15 @@ export function DashboardPage() {
               <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-slate-900">Recent Activity</h2>
                 <Link
-                  to="/shared"
-                  className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900"
+                  to="/activity"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 hover:underline"
                 >
-                  <Share2 className="h-3.5 w-3.5" />
-                  Shares
+                  Full log
                 </Link>
               </div>
               {metrics.recent_activity.length === 0 ? (
                 <div className="p-8 text-center text-xs text-slate-500">
-                  Activity events will appear here as you upload, download, and share files.
+                  Activity events will appear here as you upload, preview, download, and share files.
                 </div>
               ) : (
                 <div className="divide-y divide-slate-100">
@@ -210,8 +229,12 @@ export function DashboardPage() {
                           {evt.action.replace(/_/g, ' ')}
                         </span>
                         <span
-                          className={`text-xs font-medium ${
-                            evt.outcome === 'FAILURE' ? 'text-red-600' : 'text-emerald-700'
+                          className={`text-xs font-medium font-mono ${
+                            evt.outcome === 'FAILURE'
+                              ? 'text-red-600'
+                              : evt.outcome === 'ALERT'
+                                ? 'text-amber-700'
+                                : 'text-emerald-700'
                           }`}
                         >
                           {evt.outcome}
