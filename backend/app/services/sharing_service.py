@@ -22,7 +22,9 @@ from app.schemas.share import (
 )
 from app.services.audit_service import AuditService
 from app.services.file_service import FileService
+from app.services.notification_service import NotificationService
 from app.services.permission_service import PermissionService
+from app.services.security_alert_service import SecurityAlertService
 
 
 class SharingService:
@@ -40,6 +42,8 @@ class SharingService:
         self.permission_service = PermissionService(db)
         self.file_service = file_service or FileService(db)
         self.audit = audit_service or AuditService()
+        self.notifications = NotificationService(db)
+        self.security_alerts = SecurityAlertService(db, self.audit.activity)
 
     def _to_share_response(self, share: Share) -> ShareResponse:
         return ShareResponse(
@@ -65,11 +69,90 @@ class SharingService:
             created_at=share.created_at,
         )
 
-    def create_share(self, current_user: User, payload: ShareCreateRequest) -> ShareCreatedResponse:
+    def _validate_and_track_share(
+        self,
+        share: Share,
+        require_download: bool,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+    ) -> None:
+        try:
+            self.permission_service.validate_share_access(share, require_download=require_download)
+        except AuthorizationError as exc:
+            msg = str(exc).lower()
+            if "revoked" in msg:
+                self.audit.log_event(
+                    action="ACCESS_DENIED",
+                    resource_type="share",
+                    resource_id=share.id,
+                    outcome="FAILURE",
+                    ip_address=ip_address,
+                    user_agent=user_agent,
+                    details={"file_id": share.file_id, "reason": "share_revoked"},
+                )
+                self.security_alerts.record_revoked_access_attempt(
+                    share_id=share.id,
+                    file_id=share.file_id,
+                    ip_address=ip_address,
+                )
+            elif "expired" in msg:
+                self.audit.log_event(
+                    action="SHARE_LINK_EXPIRED",
+                    resource_type="share",
+                    resource_id=share.id,
+                    outcome="FAILURE",
+                    ip_address=ip_address,
+                    user_agent=user_agent,
+                    details={"file_id": share.file_id, "reason": "share_expired"},
+                )
+                self.security_alerts.record_expired_link_attempt(
+                    share_id=share.id,
+                    file_id=share.file_id,
+                    ip_address=ip_address,
+                )
+                if share.creator_id:
+                    self.notifications.create_notification(
+                        user_id=share.creator_id,
+                        category="SHARE",
+                        title="Temporary share link expired",
+                        message=f"An attempt was made to access your expired share link for '{share.file.original_filename}'.",
+                        resource_type="share",
+                        resource_id=share.id,
+                    )
+            else:
+                self.audit.log_event(
+                    action="ACCESS_DENIED",
+                    resource_type="share",
+                    resource_id=share.id,
+                    outcome="FAILURE",
+                    ip_address=ip_address,
+                    user_agent=user_agent,
+                    details={"file_id": share.file_id, "reason": "permission_or_limit"},
+                )
+            raise
+
+    def create_share(
+        self,
+        current_user: User,
+        payload: ShareCreateRequest,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+    ) -> ShareCreatedResponse:
         file_obj = self.file_repo.get_by_id(payload.file_id)
         if not file_obj:
             raise ResourceNotFoundError("File not found.")
         if not self.permission_service.can_share_file(file_obj, current_user):
+            self.audit.log_event(
+                action="ACCESS_DENIED",
+                actor_id=current_user.id,
+                actor_email=current_user.email,
+                resource_type="file",
+                resource_id=file_obj.id,
+                outcome="FAILURE",
+                ip_address=ip_address,
+                user_agent=user_agent,
+                details={"operation": "create_share"},
+            )
             raise AuthorizationError("Only the file owner can share this file.")
 
         expires_at = payload.expires_at
@@ -82,6 +165,7 @@ class SharingService:
             expires_at = datetime.now(timezone.utc) + timedelta(hours=payload.expires_in_hours)
 
         recipient_id: str | None = None
+        recipient_obj: User | None = None
         plaintext_token: str | None = None
         token_hash: str | None = None
 
@@ -96,6 +180,7 @@ class SharingService:
             if recipient.id == current_user.id:
                 raise ConflictError("You already own this file.")
             recipient_id = recipient.id
+            recipient_obj = recipient
 
             # Synchronize explicit FilePermission entry for recipient
             self.perm_repo.upsert_permission(
@@ -118,19 +203,40 @@ class SharingService:
         self.db.commit()
 
         loaded = self.share_repo.get_by_id(share.id) or share
+        action_name = "SHARE_LINK_CREATED" if payload.is_link_share else "SHARE_CREATED"
         self.audit.log_event(
-            action="SHARE_CREATED",
+            action=action_name,
             actor_id=current_user.id,
             actor_email=current_user.email,
             resource_type="share",
             resource_id=loaded.id,
+            ip_address=ip_address,
+            user_agent=user_agent,
             details={
                 "file_id": file_obj.id,
+                "filename": file_obj.original_filename,
                 "is_link_share": payload.is_link_share,
                 "permission_level": payload.permission_level.value,
                 "recipient_id": recipient_id,
             },
         )
+        self.security_alerts.record_sharing_activity(
+            user_id=current_user.id,
+            user_email=current_user.email,
+            share_id=loaded.id,
+            ip_address=ip_address,
+        )
+        if recipient_obj:
+            self.notifications.create_notification(
+                user_id=recipient_obj.id,
+                category="SHARE",
+                title="File shared with you",
+                message=f"{current_user.full_name} shared '{file_obj.original_filename}' with you ({payload.permission_level.value}).",
+                resource_type="file",
+                resource_id=file_obj.id,
+                recipient_email=recipient_obj.email,
+                send_email=True,
+            )
         base = self._to_share_response(loaded)
         return ShareCreatedResponse(**base.model_dump(), share_token=plaintext_token)
 
@@ -155,13 +261,21 @@ class SharingService:
             raise AuthorizationError("You do not have permission to view this share.")
         return self._to_share_response(share)
 
-    def update_share(self, current_user: User, share_id: str, payload: ShareUpdateRequest) -> ShareResponse:
+    def update_share(
+        self,
+        current_user: User,
+        share_id: str,
+        payload: ShareUpdateRequest,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+    ) -> ShareResponse:
         share = self.share_repo.get_by_id(share_id)
         if not share:
             raise ResourceNotFoundError("Share record not found.")
         if share.creator_id != current_user.id:
             raise AuthorizationError("Only the share creator can modify this share.")
 
+        previous_perm = share.permission_level
         if payload.permission_level is not None:
             if payload.permission_level == PermissionLevel.OWNER:
                 raise ValidationError("Cannot grant OWNER permission via share.")
@@ -193,9 +307,50 @@ class SharingService:
 
         self.db.commit()
         refreshed = self.share_repo.get_by_id(share.id) or share
+
+        self.audit.log_event(
+            action="SHARE_REVOKED" if payload.is_revoked else "SHARE_PERMISSION_MODIFIED",
+            actor_id=current_user.id,
+            actor_email=current_user.email,
+            resource_type="share",
+            resource_id=share.id,
+            ip_address=ip_address,
+            user_agent=user_agent,
+            details={
+                "file_id": share.file_id,
+                "from_permission": previous_perm,
+                "to_permission": refreshed.permission_level,
+                "is_revoked": refreshed.is_revoked,
+            },
+        )
+        if share.recipient_id:
+            if payload.is_revoked:
+                self.notifications.create_notification(
+                    user_id=share.recipient_id,
+                    category="SHARE",
+                    title="File access revoked",
+                    message=f"{current_user.full_name} revoked your access to '{share.file.original_filename}'.",
+                    resource_type="file",
+                    resource_id=share.file_id,
+                )
+            elif payload.permission_level is not None and payload.permission_level.value != previous_perm:
+                self.notifications.create_notification(
+                    user_id=share.recipient_id,
+                    category="SHARE",
+                    title="Sharing permission changed",
+                    message=f"Your access to '{share.file.original_filename}' was changed from {previous_perm} to {refreshed.permission_level}.",
+                    resource_type="file",
+                    resource_id=share.file_id,
+                )
         return self._to_share_response(refreshed)
 
-    def revoke_share(self, current_user: User, share_id: str) -> None:
+    def revoke_share(
+        self,
+        current_user: User,
+        share_id: str,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+    ) -> None:
         share = self.share_repo.get_by_id(share_id)
         if not share:
             raise ResourceNotFoundError("Share record not found.")
@@ -214,15 +369,40 @@ class SharingService:
             actor_email=current_user.email,
             resource_type="share",
             resource_id=share.id,
-            details={"file_id": share.file_id},
+            ip_address=ip_address,
+            user_agent=user_agent,
+            details={"file_id": share.file_id, "recipient_id": share.recipient_id},
         )
+        if share.recipient_id:
+            self.notifications.create_notification(
+                user_id=share.recipient_id,
+                category="SHARE",
+                title="File access revoked",
+                message=f"{current_user.full_name} revoked your access to '{share.file.original_filename}'.",
+                resource_type="file",
+                resource_id=share.file_id,
+            )
 
-    def validate_link_token(self, token: str) -> ShareAccessInfoResponse:
+    def validate_link_token(
+        self,
+        token: str,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+    ) -> ShareAccessInfoResponse:
         token_digest = hash_token(token)
         share = self.share_repo.get_by_token_hash(token_digest)
         if not share:
             raise ResourceNotFoundError("Invalid share link token.")
-        self.permission_service.validate_share_access(share, require_download=False)
+        self._validate_and_track_share(share, require_download=False, ip_address=ip_address, user_agent=user_agent)
+
+        self.audit.log_event(
+            action="SHARE_LINK_ACCESSED",
+            resource_type="share",
+            resource_id=share.id,
+            ip_address=ip_address,
+            user_agent=user_agent,
+            details={"file_id": share.file_id, "filename": share.file.original_filename},
+        )
 
         remaining = (
             max(0, share.max_downloads - share.download_count)
@@ -249,13 +429,42 @@ class SharingService:
             can_download=can_dl,
         )
 
-    def download_via_link_token(self, token: str) -> tuple[File, SpooledTemporaryFile]:
+    def preview_via_link_token(
+        self,
+        token: str,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+    ) -> tuple[File, SpooledTemporaryFile]:
         token_digest = hash_token(token)
         share = self.share_repo.get_by_token_hash(token_digest)
         if not share:
             raise ResourceNotFoundError("Invalid share link token.")
 
-        self.permission_service.validate_share_access(share, require_download=True)
+        self._validate_and_track_share(share, require_download=False, ip_address=ip_address, user_agent=user_agent)
+
+        decrypted_stream = self.file_service.decrypt_file_content(share.file)
+        self.audit.log_event(
+            action="FILE_PREVIEWED",
+            resource_type="share",
+            resource_id=share.id,
+            ip_address=ip_address,
+            user_agent=user_agent,
+            details={"file_id": share.file_id, "filename": share.file.original_filename, "via": "link"},
+        )
+        return share.file, decrypted_stream
+
+    def download_via_link_token(
+        self,
+        token: str,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+    ) -> tuple[File, SpooledTemporaryFile]:
+        token_digest = hash_token(token)
+        share = self.share_repo.get_by_token_hash(token_digest)
+        if not share:
+            raise ResourceNotFoundError("Invalid share link token.")
+
+        self._validate_and_track_share(share, require_download=True, ip_address=ip_address, user_agent=user_agent)
 
         # Atomic conditional increment guarantees concurrent requests cannot bypass max_downloads
         updated = self.share_repo.atomic_increment_download(share.id)
@@ -268,6 +477,17 @@ class SharingService:
             action="SHARE_LINK_DOWNLOADED",
             resource_type="share",
             resource_id=share.id,
+            ip_address=ip_address,
+            user_agent=user_agent,
             details={"file_id": share.file_id, "filename": share.file.original_filename},
         )
+        if share.creator_id:
+            self.notifications.create_notification(
+                user_id=share.creator_id,
+                category="SHARE",
+                title="Shared link downloaded",
+                message=f"Someone downloaded '{share.file.original_filename}' via your temporary share link.",
+                resource_type="share",
+                resource_id=share.id,
+            )
         return share.file, decrypted_stream

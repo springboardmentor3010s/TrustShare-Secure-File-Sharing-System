@@ -34,7 +34,9 @@ from app.schemas.file import (
 )
 from app.services.audit_service import AuditService
 from app.services.encryption_service import EncryptionService
+from app.services.notification_service import NotificationService
 from app.services.permission_service import PermissionService
+from app.services.security_alert_service import SecurityAlertService
 from app.services.storage_service import StorageService
 from app.utils.file_validation import validate_file_metadata_and_signature
 
@@ -60,6 +62,8 @@ class FileService:
         self.encryption_service = encryption_service or EncryptionService()
         self.storage_service = storage_service or StorageService()
         self.audit = audit_service or AuditService()
+        self.notifications = NotificationService(db)
+        self.security_alerts = SecurityAlertService(db, self.audit.activity)
 
     def _to_file_response(self, file_obj: File, effective_perm: PermissionLevel) -> FileResponse:
         latest_enc = file_obj.encryption_metadata[0] if file_obj.encryption_metadata else None
@@ -95,76 +99,40 @@ class FileService:
             updated_at=file_obj.updated_at,
         )
 
-    async def _read_and_validate_upload(
-        self, upload: UploadFile
-    ) -> tuple[SpooledTemporaryFile, str, str, object, int]:
-        temp_plain = SpooledTemporaryFile(max_size=SPOOLED_MEM_LIMIT, mode="w+b")
-        total_size = 0
-        header_bytes = b""
-        try:
-            while chunk := await upload.read(1024 * 1024):
-                total_size += len(chunk)
-                if total_size > self.settings.MAX_UPLOAD_SIZE_BYTES:
-                    max_mb = self.settings.MAX_UPLOAD_SIZE_BYTES // (1024 * 1024)
-                    raise ValidationError(f"File exceeds maximum allowed size of {max_mb} MB.")
-                if len(header_bytes) < 64:
-                    header_bytes += chunk[: 64 - len(header_bytes)]
-                temp_plain.write(chunk)
-
-            temp_plain.seek(0)
-            safe_filename, resolved_mime, category = validate_file_metadata_and_signature(
-                filename=upload.filename or "",
-                content_type=upload.content_type,
-                header_bytes=header_bytes,
-                total_size=total_size,
-                max_upload_bytes=self.settings.MAX_UPLOAD_SIZE_BYTES,
-            )
-            return temp_plain, safe_filename, resolved_mime, category, total_size
-        except Exception:
-            temp_plain.close()
-            raise
-
-    def _persist_encrypted_version(
+    def _record_denied_access(
         self,
-        file_id: str,
-        version_number: int,
-        object_key: str,
-        resolved_mime: str,
-        uploaded_by: str,
-        artifact,
-    ) -> EncryptionMetadata:
-        enc_meta = EncryptionMetadata(
-            file_id=file_id,
-            version_number=version_number,
-            algorithm=artifact.algorithm,
-            nonce=artifact.base_nonce,
-            wrapped_encryption_key=artifact.wrapped_dek,
-            key_version=artifact.key_version,
-            format_version=artifact.format_version,
-            chunk_size=artifact.chunk_size,
-            total_chunks=artifact.total_chunks,
-            authentication_tag=artifact.last_chunk_tag,
-            plaintext_sha256=artifact.plaintext_sha256,
+        file_obj: File,
+        current_user: User,
+        operation: str,
+        ip_address: str | None,
+        user_agent: str | None,
+    ) -> None:
+        self.audit.log_event(
+            action="ACCESS_DENIED",
+            actor_id=current_user.id,
+            actor_email=current_user.email,
+            resource_type="file",
+            resource_id=file_obj.id,
+            outcome="FAILURE",
+            ip_address=ip_address,
+            user_agent=user_agent,
+            details={"operation": operation, "filename": file_obj.original_filename},
         )
-        self.file_repo.create_encryption_metadata(enc_meta)
-
-        file_version = FileVersion(
-            file_id=file_id,
-            version_number=version_number,
-            storage_object_key=object_key,
-            file_size=artifact.plaintext_size,
-            content_type=resolved_mime,
-            encryption_metadata_id=enc_meta.id,
-            uploaded_by=uploaded_by,
+        self.security_alerts.record_unauthorized_access(
+            user_id=current_user.id,
+            user_email=current_user.email,
+            resource_id=file_obj.id,
+            operation=operation,
+            ip_address=ip_address,
         )
-        self.file_repo.create_file_version(file_version)
-        return enc_meta
 
     async def upload_file(
         self,
         current_user: User,
         upload: UploadFile,
         folder_id: str | None = None,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
     ) -> FileResponse:
         # Guest role cannot upload new root assets
         if current_user.role.name == RoleName.GUEST.value:
@@ -177,12 +145,33 @@ class FileService:
             if folder.owner_id != current_user.id:
                 raise AuthorizationError("You cannot upload files into another user's folder.")
 
-        temp_plain, safe_filename, resolved_mime, category, total_size = (
-            await self._read_and_validate_upload(upload)
-        )
+        # Stream UploadFile into a bounded SpooledTemporaryFile while tracking total size
+        temp_plain = SpooledTemporaryFile(max_size=SPOOLED_MEM_LIMIT, mode="w+b")
+        total_size = 0
+        header_bytes = b""
         object_key: str | None = None
 
         try:
+            while chunk := await upload.read(1024 * 1024):
+                total_size += len(chunk)
+                if total_size > self.settings.MAX_UPLOAD_SIZE_BYTES:
+                    max_mb = self.settings.MAX_UPLOAD_SIZE_BYTES // (1024 * 1024)
+                    raise ValidationError(f"File exceeds maximum allowed size of {max_mb} MB.")
+                if len(header_bytes) < 64:
+                    header_bytes += chunk[: 64 - len(header_bytes)]
+                temp_plain.write(chunk)
+
+            temp_plain.seek(0)
+
+            # Validate extension, MIME type, magic signature, and filename safety
+            safe_filename, resolved_mime, category = validate_file_metadata_and_signature(
+                filename=upload.filename or "",
+                content_type=upload.content_type,
+                header_bytes=header_bytes,
+                total_size=total_size,
+                max_upload_bytes=self.settings.MAX_UPLOAD_SIZE_BYTES,
+            )
+
             # Enforce per-user storage quota
             used_bytes = self.user_repo.get_storage_used(current_user.id)
             if used_bytes + total_size > current_user.storage_quota_bytes:
@@ -224,14 +213,32 @@ class FileService:
                 current_version=1,
             )
             self.file_repo.create_file(file_record)
-            self._persist_encrypted_version(
+
+            enc_meta = EncryptionMetadata(
                 file_id=file_id,
                 version_number=1,
-                object_key=object_key,
-                resolved_mime=resolved_mime,
-                uploaded_by=current_user.id,
-                artifact=artifact,
+                algorithm=artifact.algorithm,
+                nonce=artifact.base_nonce,
+                wrapped_encryption_key=artifact.wrapped_dek,
+                key_version=artifact.key_version,
+                format_version=artifact.format_version,
+                chunk_size=artifact.chunk_size,
+                total_chunks=artifact.total_chunks,
+                authentication_tag=artifact.last_chunk_tag,
+                plaintext_sha256=artifact.plaintext_sha256,
             )
+            self.file_repo.create_encryption_metadata(enc_meta)
+
+            file_version = FileVersion(
+                file_id=file_id,
+                version_number=1,
+                storage_object_key=object_key,
+                file_size=artifact.plaintext_size,
+                content_type=resolved_mime,
+                encryption_metadata_id=enc_meta.id,
+                uploaded_by=current_user.id,
+            )
+            self.file_repo.create_file_version(file_version)
 
             self.db.commit()
             loaded = self.file_repo.get_by_id(file_id) or file_record
@@ -242,6 +249,8 @@ class FileService:
                 actor_email=current_user.email,
                 resource_type="file",
                 resource_id=file_id,
+                ip_address=ip_address,
+                user_agent=user_agent,
                 details={
                     "filename": safe_filename,
                     "size_bytes": artifact.plaintext_size,
@@ -253,103 +262,6 @@ class FileService:
         except Exception:
             self.db.rollback()
             # Clean up orphaned cloud object if DB persistence failed
-            if object_key:
-                try:
-                    self.storage_service.delete_file(object_key)
-                except Exception:
-                    pass
-            raise
-        finally:
-            temp_plain.close()
-
-    async def upload_new_version(
-        self,
-        current_user: User,
-        file_id: str,
-        upload: UploadFile,
-    ) -> FileDetailResponse:
-        file_obj = self.file_repo.get_by_id(file_id)
-        if not file_obj:
-            raise ResourceNotFoundError("File not found.")
-        if not self.permission_service.can_edit_file(file_obj, current_user):
-            self.audit.log_event(
-                action="ACCESS_DENIED",
-                actor_id=current_user.id,
-                actor_email=current_user.email,
-                resource_type="file",
-                resource_id=file_id,
-                outcome="FAILURE",
-                details={"operation": "upload_version"},
-            )
-            raise AuthorizationError("You do not have permission to upload a new version of this file.")
-
-        temp_plain, safe_filename, resolved_mime, category, total_size = (
-            await self._read_and_validate_upload(upload)
-        )
-        object_key: str | None = None
-
-        try:
-            owner = file_obj.owner or self.user_repo.get_by_id(file_obj.owner_id)
-            if owner:
-                used_bytes = self.user_repo.get_storage_used(owner.id)
-                delta = max(0, total_size - file_obj.file_size)
-                if used_bytes + delta > owner.storage_quota_bytes:
-                    raise QuotaExceededError("New version exceeds the owner's available storage quota.")
-
-            next_version = file_obj.current_version + 1
-            stored_filename = f"{uuid.uuid4().hex}.enc"
-            object_key = f"tenants/{file_obj.owner_id}/files/{file_obj.id}/v{next_version}/{stored_filename}"
-
-            artifact = self.encryption_service.encrypt_file(
-                plaintext_stream=temp_plain,
-                file_id=file_obj.id,
-                chunk_size=self.settings.ENCRYPTION_CHUNK_SIZE_BYTES,
-            )
-            try:
-                self.storage_service.upload_encrypted_file(
-                    object_key=object_key,
-                    data_stream=artifact.ciphertext_stream,
-                    content_length=artifact.ciphertext_size,
-                )
-            finally:
-                artifact.ciphertext_stream.close()
-
-            file_obj.current_version = next_version
-            file_obj.stored_filename = stored_filename
-            file_obj.content_type = resolved_mime
-            file_obj.file_size = artifact.plaintext_size
-            file_obj.category = category.value
-            file_obj.storage_provider = self.storage_service.provider_name
-            file_obj.storage_object_key = object_key
-
-            self._persist_encrypted_version(
-                file_id=file_obj.id,
-                version_number=next_version,
-                object_key=object_key,
-                resolved_mime=resolved_mime,
-                uploaded_by=current_user.id,
-                artifact=artifact,
-            )
-
-            self.db.commit()
-            self.db.expire_all()
-
-            self.audit.log_event(
-                action="FILE_VERSION_UPLOADED",
-                actor_id=current_user.id,
-                actor_email=current_user.email,
-                resource_type="file",
-                resource_id=file_obj.id,
-                details={
-                    "filename": safe_filename,
-                    "version_number": next_version,
-                    "size_bytes": artifact.plaintext_size,
-                    "storage_provider": self.storage_service.provider_name,
-                },
-            )
-            return self.get_file_details(current_user, file_obj.id)
-        except Exception:
-            self.db.rollback()
             if object_key:
                 try:
                     self.storage_service.delete_file(object_key)
@@ -386,21 +298,19 @@ class FileService:
             meta=PaginatedMeta(page=page, page_size=page_size, total=total, total_pages=total_pages),
         )
 
-    def get_file_details(self, current_user: User, file_id: str) -> FileDetailResponse:
+    def get_file_details(
+        self,
+        current_user: User,
+        file_id: str,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+    ) -> FileDetailResponse:
         file_obj = self.file_repo.get_by_id(file_id)
         if not file_obj:
             raise ResourceNotFoundError("File not found.")
         effective = self.permission_service.get_effective_permission(file_obj, current_user)
         if effective is None:
-            self.audit.log_event(
-                action="ACCESS_DENIED",
-                actor_id=current_user.id,
-                actor_email=current_user.email,
-                resource_type="file",
-                resource_id=file_id,
-                outcome="FAILURE",
-                details={"operation": "view_details"},
-            )
+            self._record_denied_access(file_obj, current_user, "view_details", ip_address, user_agent)
             raise AuthorizationError("You do not have permission to view this file.")
 
         base = self._to_file_response(file_obj, effective)
@@ -428,35 +338,59 @@ class FileService:
             permissions=permissions,
         )
 
-    def _authorize_and_consume_download(self, current_user: User, file_obj: File) -> None:
+    def decrypt_and_prepare_preview(
+        self,
+        current_user: User,
+        file_id: str,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+    ) -> tuple[File, SpooledTemporaryFile]:
+        """Decrypt file for inline viewing. Allowed for VIEWER, DOWNLOADER, EDITOR, and OWNER."""
+        file_obj = self.file_repo.get_by_id(file_id)
+        if not file_obj:
+            raise ResourceNotFoundError("File not found.")
+
+        if not self.permission_service.can_view_file(file_obj, current_user):
+            self._record_denied_access(file_obj, current_user, "preview", ip_address, user_agent)
+            raise AuthorizationError("You do not have permission to preview this file.")
+
+        decrypted_stream = self.decrypt_file_content(file_obj)
+        self.audit.log_event(
+            action="FILE_PREVIEWED",
+            actor_id=current_user.id,
+            actor_email=current_user.email,
+            resource_type="file",
+            resource_id=file_obj.id,
+            ip_address=ip_address,
+            user_agent=user_agent,
+            details={"filename": file_obj.original_filename, "content_type": file_obj.content_type},
+        )
+        return file_obj, decrypted_stream
+
+    def decrypt_and_prepare_download(
+        self,
+        current_user: User,
+        file_id: str,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+    ) -> tuple[File, SpooledTemporaryFile]:
+        file_obj = self.file_repo.get_by_id(file_id)
+        if not file_obj:
+            raise ResourceNotFoundError("File not found.")
+
         if not self.permission_service.can_download_file(file_obj, current_user):
-            self.audit.log_event(
-                action="ACCESS_DENIED",
-                actor_id=current_user.id,
-                actor_email=current_user.email,
-                resource_type="file",
-                resource_id=file_obj.id,
-                outcome="FAILURE",
-                details={"operation": "download"},
-            )
+            self._record_denied_access(file_obj, current_user, "download", ip_address, user_agent)
             raise AuthorizationError("You do not have permission to download this file.")
 
         # If accessing via a user-to-user share with max_downloads, enforce atomically
-        if not self.permission_service.check_file_ownership(file_obj, current_user):
+        is_owner = self.permission_service.check_file_ownership(file_obj, current_user)
+        if not is_owner:
             user_share = self.share_repo.get_active_user_share(file_obj.id, current_user.id)
             if user_share and user_share.max_downloads is not None:
                 if not self.share_repo.atomic_increment_download(user_share.id):
                     raise AuthorizationError("Maximum download limit reached for this share.")
                 self.db.commit()
 
-    def decrypt_and_prepare_download(
-        self, current_user: User, file_id: str
-    ) -> tuple[File, SpooledTemporaryFile]:
-        file_obj = self.file_repo.get_by_id(file_id)
-        if not file_obj:
-            raise ResourceNotFoundError("File not found.")
-
-        self._authorize_and_consume_download(current_user, file_obj)
         decrypted_stream = self.decrypt_file_content(file_obj)
         self.audit.log_event(
             action="FILE_DOWNLOADED",
@@ -464,49 +398,33 @@ class FileService:
             actor_email=current_user.email,
             resource_type="file",
             resource_id=file_obj.id,
-            details={"filename": file_obj.original_filename, "version_number": file_obj.current_version},
+            ip_address=ip_address,
+            user_agent=user_agent,
+            details={"filename": file_obj.original_filename},
         )
+        self.security_alerts.record_download_activity(
+            user_id=current_user.id,
+            user_email=current_user.email,
+            file_id=file_obj.id,
+            ip_address=ip_address,
+        )
+        if not is_owner and file_obj.owner:
+            self.notifications.create_notification(
+                user_id=file_obj.owner_id,
+                category="FILE",
+                title="Shared file downloaded",
+                message=f"{current_user.full_name} ({current_user.email}) downloaded '{file_obj.original_filename}'.",
+                resource_type="file",
+                resource_id=file_obj.id,
+            )
         return file_obj, decrypted_stream
 
-    def decrypt_and_prepare_version_download(
-        self, current_user: User, file_id: str, version_number: int
-    ) -> tuple[File, FileVersion, SpooledTemporaryFile]:
-        file_obj = self.file_repo.get_by_id(file_id)
-        if not file_obj:
-            raise ResourceNotFoundError("File not found.")
-
-        self._authorize_and_consume_download(current_user, file_obj)
-        version = self.file_repo.get_file_version(file_obj.id, version_number)
-        if not version:
-            raise ResourceNotFoundError(f"File version {version_number} not found.")
-
-        decrypted_stream = self.decrypt_file_content(file_obj, version_number=version_number)
-        self.audit.log_event(
-            action="FILE_DOWNLOADED",
-            actor_id=current_user.id,
-            actor_email=current_user.email,
-            resource_type="file",
-            resource_id=file_obj.id,
-            details={"filename": file_obj.original_filename, "version_number": version_number},
-        )
-        return file_obj, version, decrypted_stream
-
-    def decrypt_file_content(
-        self, file_obj: File, version_number: int | None = None
-    ) -> SpooledTemporaryFile:
-        target_version = version_number if version_number is not None else file_obj.current_version
-        enc_meta = self.file_repo.get_encryption_metadata(file_obj.id, target_version)
+    def decrypt_file_content(self, file_obj: File) -> SpooledTemporaryFile:
+        enc_meta = self.file_repo.get_encryption_metadata(file_obj.id, file_obj.current_version)
         if not enc_meta:
             raise ResourceNotFoundError("Encryption metadata missing for this file.")
 
-        object_key = file_obj.storage_object_key
-        if version_number is not None:
-            ver = self.file_repo.get_file_version(file_obj.id, target_version)
-            if not ver:
-                raise ResourceNotFoundError(f"File version {target_version} not found.")
-            object_key = ver.storage_object_key
-
-        encrypted_stream = self.storage_service.download_encrypted_file(object_key)
+        encrypted_stream = self.storage_service.download_encrypted_file(file_obj.storage_object_key)
         try:
             return self.encryption_service.decrypt_file(
                 encrypted_stream=encrypted_stream,
@@ -520,11 +438,18 @@ class FileService:
         finally:
             encrypted_stream.close()
 
-    def delete_file(self, current_user: User, file_id: str) -> None:
+    def delete_file(
+        self,
+        current_user: User,
+        file_id: str,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+    ) -> None:
         file_obj = self.file_repo.get_by_id(file_id)
         if not file_obj:
             raise ResourceNotFoundError("File not found.")
         if not self.permission_service.can_delete_file(file_obj, current_user):
+            self._record_denied_access(file_obj, current_user, "delete", ip_address, user_agent)
             raise AuthorizationError("Only the file owner can delete this file.")
 
         object_keys = {file_obj.storage_object_key} | {v.storage_object_key for v in file_obj.versions}
@@ -548,6 +473,8 @@ class FileService:
             actor_email=current_user.email,
             resource_type="file",
             resource_id=file_obj.id,
+            ip_address=ip_address,
+            user_agent=user_agent,
             details={"filename": file_obj.original_filename},
         )
 
@@ -557,6 +484,8 @@ class FileService:
         file_id: str,
         target_user_id: str,
         payload: FilePermissionUpdateRequest,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
     ) -> FilePermissionItem:
         if payload.permission_level == PermissionLevel.OWNER:
             raise ValidationError("Ownership cannot be transferred via permissions.")
@@ -565,6 +494,7 @@ class FileService:
         if not file_obj:
             raise ResourceNotFoundError("File not found.")
         if not self.permission_service.can_update_permission(file_obj, current_user):
+            self._record_denied_access(file_obj, current_user, "update_permission", ip_address, user_agent)
             raise AuthorizationError("Only the file owner can modify file permissions.")
         if target_user_id == file_obj.owner_id:
             raise ValidationError("Cannot override owner permissions.")
@@ -580,6 +510,29 @@ class FileService:
             granted_by=current_user.id,
         )
         self.db.commit()
+
+        self.audit.log_event(
+            action="PERMISSION_MODIFIED",
+            actor_id=current_user.id,
+            actor_email=current_user.email,
+            resource_type="file",
+            resource_id=file_obj.id,
+            ip_address=ip_address,
+            user_agent=user_agent,
+            details={
+                "target_user_id": target_user.id,
+                "permission_level": payload.permission_level.value,
+            },
+        )
+        self.notifications.create_notification(
+            user_id=target_user.id,
+            category="SHARE",
+            title="File permission updated",
+            message=f"{current_user.full_name} updated your access on '{file_obj.original_filename}' to {payload.permission_level.value}.",
+            resource_type="file",
+            resource_id=file_obj.id,
+        )
+
         return FilePermissionItem(
             id=perm.id,
             file_id=perm.file_id,

@@ -31,17 +31,26 @@ class PermissionService:
 
         best_level: PermissionLevel | None = None
 
-        explicit = self.perm_repo.get_permission(file.id, user.id)
-        if explicit:
-            lvl = PermissionLevel(explicit.permission_level)
-            if best_level is None or PERMISSION_RANK[lvl] > PERMISSION_RANK[best_level]:
-                best_level = lvl
-
         active_share = self.share_repo.get_active_user_share(file.id, user.id)
         if active_share and self.is_share_usable(active_share, check_downloads=False):
             lvl = PermissionLevel(active_share.permission_level)
             if best_level is None or PERMISSION_RANK[lvl] > PERMISSION_RANK[best_level]:
                 best_level = lvl
+            return best_level
+
+        # Check explicit FilePermission record; if user only ever received access via a share
+        # that has since expired or been revoked, do not leave stale access behind.
+        explicit = self.perm_repo.get_permission(file.id, user.id)
+        if explicit:
+            # Look for any share record between this file and recipient
+            from sqlalchemy import select
+            has_any_share = self.db.scalar(
+                select(Share.id).where(Share.file_id == file.id, Share.recipient_id == user.id)
+            )
+            if has_any_share:
+                # An expired or revoked share exists and no active share matched above
+                return None
+            return PermissionLevel(explicit.permission_level)
 
         return best_level
 
@@ -58,9 +67,6 @@ class PermissionService:
 
     def can_download_file(self, file: File, user: User) -> bool:
         return self.check_user_permission(file, user, PermissionLevel.DOWNLOADER)
-
-    def can_edit_file(self, file: File, user: User) -> bool:
-        return self.check_user_permission(file, user, PermissionLevel.EDITOR)
 
     def can_share_file(self, file: File, user: User) -> bool:
         return self.check_file_ownership(file, user)
