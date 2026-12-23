@@ -81,3 +81,21 @@ def validate_file_metadata_and_signature(
 def build_safe_content_disposition(filename: str) -> str:
     safe = os.path.basename(filename).replace('"', "'")
     return f'attachment; filename="{safe}"'
+
+
+def build_inline_content_disposition(filename: str) -> str:
+    safe = os.path.basename(filename).replace('"', "'")
+    return f'inline; filename="{safe}"'
+
+
+def extract_client_meta(request) -> tuple[str | None, str | None]:
+    """Safely extract client IP (honoring proxy X-Forwarded-For) and User-Agent."""
+    forwarded = request.headers.get("x-forwarded-for") if request else None
+    if forwarded:
+        ip = forwarded.split(",")[0].strip()[:64]
+    elif request and request.client:
+        ip = str(request.client.host)[:64]
+    else:
+        ip = None
+    ua = request.headers.get("user-agent") if request else None
+    return ip, (ua[:250] if ua else None)

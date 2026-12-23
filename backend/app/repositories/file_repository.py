@@ -97,10 +97,3 @@ class FileRepository:
             EncryptionMetadata.version_number == version_number,
         )
         return self.db.scalar(stmt)
-
-    def get_file_version(self, file_id: str, version_number: int) -> FileVersion | None:
-        stmt = select(FileVersion).where(
-            FileVersion.file_id == file_id,
-            FileVersion.version_number == version_number,
-        )
-        return self.db.scalar(stmt)

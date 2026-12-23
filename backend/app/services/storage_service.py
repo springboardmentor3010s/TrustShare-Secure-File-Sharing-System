@@ -49,7 +49,6 @@ class S3StorageProvider(StorageProvider):
     def __init__(self) -> None:
         settings = get_settings()
         self.bucket_name = settings.AWS_S3_BUCKET_NAME
-        self.acl = settings.AWS_S3_ACL.strip()
         self.client = create_s3_client()
 
     @property
@@ -59,21 +58,15 @@ class S3StorageProvider(StorageProvider):
     def upload_encrypted_file(self, object_key: str, data_stream: BinaryIO, content_length: int) -> None:
         try:
             data_stream.seek(0)
-            put_kwargs: dict = {
-                "Bucket": self.bucket_name,
-                "Key": object_key,
-                "Body": data_stream,
-                "ContentLength": content_length,
-                "ContentType": "application/octet-stream",
-                "ServerSideEncryption": "AES256",
-                "Metadata": {
-                    "trustshare-cipher": "aes-256-gcm",
-                    "trustshare-format": "TSAEAD1",
-                },
-            }
-            if self.acl:
-                put_kwargs["ACL"] = self.acl
-            self.client.put_object(**put_kwargs)
+            self.client.put_object(
+                Bucket=self.bucket_name,
+                Key=object_key,
+                Body=data_stream,
+                ContentLength=content_length,
+                ContentType="application/octet-stream",
+                ServerSideEncryption="AES256",
+                ACL="private",
+            )
         except (BotoCoreError, ClientError) as exc:
             raise StorageOperationError("Failed to upload encrypted object to AWS S3.") from exc
 
@@ -212,27 +205,3 @@ class StorageService:
 
     def get_object_metadata(self, object_key: str) -> dict:
         return self._provider.get_object_metadata(object_key)
-
-    @staticmethod
-    def get_storage_posture() -> dict[str, object]:
-        settings = get_settings()
-        if settings.STORAGE_PROVIDER == "s3":
-            configured = bool(
-                settings.AWS_S3_BUCKET_NAME
-                and settings.AWS_ACCESS_KEY_ID
-                and settings.AWS_SECRET_ACCESS_KEY
-            )
-            return {
-                "provider": "s3",
-                "configured": configured,
-                "region": settings.AWS_REGION,
-                "bucket_configured": bool(settings.AWS_S3_BUCKET_NAME),
-                "custom_endpoint": bool(settings.AWS_S3_ENDPOINT_URL),
-                "key_provider": settings.KEY_PROVIDER,
-            }
-        return {
-            "provider": "local",
-            "configured": True,
-            "vault_initialized": Path(settings.LOCAL_VAULT_PATH).exists(),
-            "key_provider": settings.KEY_PROVIDER,
-        }

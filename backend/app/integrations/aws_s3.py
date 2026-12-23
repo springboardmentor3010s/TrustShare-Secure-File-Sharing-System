@@ -15,9 +15,6 @@ def create_s3_client():
             "AWS S3 credentials (AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY) are not configured."
         )
 
-    endpoint_url = settings.AWS_S3_ENDPOINT_URL.strip()
-    use_ssl = not endpoint_url.lower().startswith("http://")
-
     boto_cfg = BotoConfig(
         region_name=settings.AWS_REGION,
         signature_version="s3v4",
@@ -27,10 +24,10 @@ def create_s3_client():
         "aws_access_key_id": settings.AWS_ACCESS_KEY_ID,
         "aws_secret_access_key": settings.AWS_SECRET_ACCESS_KEY,
         "region_name": settings.AWS_REGION,
-        "use_ssl": use_ssl,
+        "use_ssl": True,
         "config": boto_cfg,
     }
-    if endpoint_url:
-        kwargs["endpoint_url"] = endpoint_url
+    if settings.AWS_S3_ENDPOINT_URL:
+        kwargs["endpoint_url"] = settings.AWS_S3_ENDPOINT_URL
 
     return boto3.client("s3", **kwargs)
