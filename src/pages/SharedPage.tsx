@@ -1,8 +1,9 @@
 import {useCallback, useEffect, useState} from 'react';
 import {Link} from 'react-router-dom';
-import {Ban, Download, Eye, Link2, Users} from 'lucide-react';
+import {Ban, Download, Eye, Info, Link2, Users} from 'lucide-react';
 import {AppLayout} from '../components/AppLayout';
 import {ConfirmDialog} from '../components/ConfirmDialog';
+import {DocumentPreviewModal} from '../components/DocumentPreviewModal';
 import {apiClient, extractApiError} from '../services/apiClient';
 import type {PermissionLevel, ShareItem, ShareListResponse} from '../types/api';
 import {formatBytes, formatDateTime, triggerBlobDownload} from '../utils/format';
@@ -15,6 +16,7 @@ export function SharedPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<ShareItem | null>(null);
+  const [previewTarget, setPreviewTarget] = useState<ShareItem | null>(null);
   const [revoking, setRevoking] = useState(false);
 
   const loadShares = useCallback(async () => {
@@ -246,12 +248,22 @@ export function SharedPage() {
                       <td className="py-3 px-4 text-right whitespace-nowrap">
                         {tab === 'with_me' ? (
                           <div className="inline-flex items-center gap-1.5">
+                            {!isExpired && !share.is_revoked && (
+                              <button
+                                type="button"
+                                onClick={() => setPreviewTarget(share)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded hover:bg-slate-50 cursor-pointer"
+                              >
+                                <Eye className="h-3.5 w-3.5" />
+                                Preview
+                              </button>
+                            )}
                             <Link
                               to={`/files/${share.file_id}`}
                               className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded"
                               title="View file details"
                             >
-                              <Eye className="h-4 w-4" />
+                              <Info className="h-4 w-4" />
                             </Link>
                             {share.permission_level !== 'VIEWER' && !isExpired && !share.is_revoked && (
                               <button
@@ -286,10 +298,23 @@ export function SharedPage() {
         </div>
       </section>
 
+      {previewTarget && (
+        <DocumentPreviewModal
+          isOpen
+          onClose={() => setPreviewTarget(null)}
+          fileName={previewTarget.file_name}
+          contentType={previewTarget.file_content_type}
+          fileSize={previewTarget.file_size}
+          previewUrl={`/files/${previewTarget.file_id}/preview`}
+          canDownload={previewTarget.permission_level !== 'VIEWER'}
+          onDownload={() => void handleDownload(previewTarget)}
+        />
+      )}
+
       <ConfirmDialog
         open={Boolean(revokeTarget)}
         title="Revoke Share Access"
-        description={`Immediately revoke access to "${revokeTarget?.file_name}"? Subsequent download or validation requests will be rejected.`}
+        description={`Immediately revoke access to "${revokeTarget?.file_name}"? Subsequent preview or download requests will be rejected.`}
         confirmLabel="Revoke Access"
         destructive
         busy={revoking}

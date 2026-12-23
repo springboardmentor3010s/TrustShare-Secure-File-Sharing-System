@@ -1,6 +1,7 @@
 import {useEffect, useState} from 'react';
 import {Link, useParams} from 'react-router-dom';
-import {AlertCircle, Download, Lock, ShieldCheck} from 'lucide-react';
+import {AlertCircle, Download, Eye, Lock, ShieldCheck} from 'lucide-react';
+import {DocumentPreviewModal} from '../components/DocumentPreviewModal';
 import {apiClient, extractApiError} from '../services/apiClient';
 import type {ShareAccessInfo} from '../types/api';
 import {formatBytes, formatDateTime, triggerBlobDownload} from '../utils/format';
@@ -10,6 +11,7 @@ export function ShareAccessPage() {
   const [info, setInfo] = useState<ShareAccessInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const validateToken = async () => {
@@ -112,7 +114,16 @@ export function ShareAccessPage() {
                 </div>
               </dl>
 
-              <div className="mt-6">
+              <div className="mt-6 space-y-2.5">
+                <button
+                  type="button"
+                  onClick={() => setPreviewOpen(true)}
+                  className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-sm font-medium text-slate-800 bg-white border border-slate-200 rounded-md hover:bg-slate-50 cursor-pointer"
+                >
+                  <Eye className="h-4 w-4" />
+                  Preview Document
+                </button>
+
                 {info.can_download ? (
                   <button
                     type="button"
@@ -124,9 +135,9 @@ export function ShareAccessPage() {
                     {downloading ? 'Decrypting & Downloading...' : 'Decrypt & Download File'}
                   </button>
                 ) : (
-                  <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md p-3 text-center">
+                  <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-md p-3 text-center">
                     {info.permission_level === 'VIEWER'
-                      ? 'This link grants view-only metadata access.'
+                      ? 'This link grants view-only inline preview access. Downloading is disabled server-side.'
                       : 'The maximum download limit for this share link has been reached.'}
                   </p>
                 )}
@@ -135,6 +146,20 @@ export function ShareAccessPage() {
           ) : null}
         </div>
       </div>
+
+      {info && token && (
+        <DocumentPreviewModal
+          isOpen={previewOpen}
+          onClose={() => setPreviewOpen(false)}
+          fileName={info.file_name}
+          contentType={info.content_type}
+          fileSize={info.file_size}
+          previewUrl={`/api/v1/shares/access/${encodeURIComponent(token)}/preview`}
+          canDownload={info.can_download}
+          onDownload={() => void handleDownload()}
+          isPublicLink
+        />
+      )}
     </div>
   );
 }
