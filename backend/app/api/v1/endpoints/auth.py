@@ -16,6 +16,7 @@ from app.schemas.auth import (
 )
 from app.schemas.common import MessageResponse
 from app.services.auth_service import AuthService
+from app.utils.file_validation import extract_client_meta
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -63,8 +64,9 @@ def register(
     response: Response,
     db: Session = Depends(get_db),
 ) -> TokenResponse:
+    ip, ua = extract_client_meta(request)
     service = AuthService(db)
-    result = service.register(payload)
+    result = service.register(payload, ip_address=ip, user_agent=ua)
     _set_refresh_cookie(request, response, result.refresh_token)
     return result
 
@@ -80,8 +82,9 @@ def login(
     response: Response,
     db: Session = Depends(get_db),
 ) -> TokenResponse:
+    ip, ua = extract_client_meta(request)
     service = AuthService(db)
-    result = service.login(payload)
+    result = service.login(payload, ip_address=ip, user_agent=ua)
     _set_refresh_cookie(request, response, result.refresh_token)
     return result
 
@@ -94,8 +97,13 @@ def oauth2_token(
     db: Session = Depends(get_db),
 ) -> TokenResponse:
     """OAuth2PasswordBearer-compatible token endpoint."""
+    ip, ua = extract_client_meta(request)
     service = AuthService(db)
-    result = service.login(LoginRequest(email=form_data.username, password=form_data.password))
+    result = service.login(
+        LoginRequest(email=form_data.username, password=form_data.password),
+        ip_address=ip,
+        user_agent=ua,
+    )
     _set_refresh_cookie(request, response, result.refresh_token)
     return result
 
@@ -110,8 +118,9 @@ def refresh_tokens(
     token = payload.refresh_token if payload and payload.refresh_token else request.cookies.get(REFRESH_COOKIE_NAME)
     if not token:
         raise AuthenticationError("Refresh token not provided.")
+    ip, ua = extract_client_meta(request)
     service = AuthService(db)
-    result = service.refresh(token)
+    result = service.refresh(token, ip_address=ip, user_agent=ua)
     _set_refresh_cookie(request, response, result.refresh_token)
     return result
 
@@ -130,7 +139,14 @@ def logout(
         if payload and payload.refresh_token
         else request.cookies.get(REFRESH_COOKIE_NAME)
     )
+    ip, ua = extract_client_meta(request)
     service = AuthService(db)
-    service.logout(access_token=access_token, refresh_token=refresh_token, actor=current_user)
+    service.logout(
+        access_token=access_token,
+        refresh_token=refresh_token,
+        actor=current_user,
+        ip_address=ip,
+        user_agent=ua,
+    )
     _clear_refresh_cookie(request, response)
     return MessageResponse(message="Logged out successfully.")

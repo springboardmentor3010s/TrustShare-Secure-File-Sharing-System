@@ -12,7 +12,6 @@ from app.database.postgres import SessionLocal, check_postgres_health
 from app.database.redis import redis_store
 from app.database.seed import seed_roles
 from app.middleware.security_headers import SecurityHeadersMiddleware
-from app.services.storage_service import StorageService
 
 
 @asynccontextmanager
@@ -72,6 +71,7 @@ def create_app() -> FastAPI:
     app.include_router(api_router, prefix=settings.API_V1_PREFIX)
 
     @app.get("/health", tags=["Health"])
+    @app.get("/api/health", tags=["Health"])
     def health_check() -> dict:
         pg_ok = check_postgres_health()
         mongo_status = mongo_store.check_health()
@@ -82,7 +82,6 @@ def create_app() -> FastAPI:
             "version": settings.APP_VERSION,
             "environment": settings.ENVIRONMENT,
             "storage_provider": settings.STORAGE_PROVIDER,
-            "storage": StorageService.get_storage_posture(),
             "databases": {
                 "relational": "connected" if pg_ok else "disconnected",
                 "audit_mongodb": mongo_status,
