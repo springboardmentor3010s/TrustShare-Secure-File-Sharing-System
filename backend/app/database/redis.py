@@ -46,11 +46,19 @@ class InMemoryTTLStore:
             return new_val
 
 
+    def clear(self) -> None:
+        with self._lock:
+            self._store.clear()
+
+
 class RedisStore:
     def __init__(self) -> None:
         self._client: redis.Redis | None = None
         self._fallback = InMemoryTTLStore()
         self._using_fallback = False
+
+    def reset_fallback_for_tests(self) -> None:
+        self._fallback.clear()
 
     def connect(self) -> None:
         settings = get_settings()
