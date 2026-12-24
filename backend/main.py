@@ -47,11 +47,11 @@ from filebase_client import s3_client, FILEBASE_BUCKET
 Base.metadata.create_all(bind=engine)
 try:
     _db = SessionLocal()
-    if not _db.query(models.User).filter(models.User.email == "admin@trustshare.com").first():
+    if not _db.query(models.User).filter(models.User.role == "admin").first():
         _db.add(models.User(
-            name="Admin",
-            email="admin@trustshare.com",
-            password=hash_password("Admin@123"),
+            username="Admin",
+            email="admin@gmail.com",
+            hashed_password=hash_password("admin123"),
             role="admin"
         ))
         _db.commit()
