@@ -1,0 +1,53 @@
+services:
+  - type: web
+    name: trustshare-backend
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    plan: free
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: ALLOW_DEV_FALLBACKS
+        value: "false"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: trustshare-postgres
+          property: connectionString
+      - key: CORS_ORIGINS
+        sync: false
+      - key: MONGODB_URL
+        sync: false
+      - key: MONGODB_DB_NAME
+        value: trustshare_audit
+      - key: REDIS_URL
+        sync: false
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: KEY_PROVIDER
+        value: local
+      - key: ENCRYPTION_MASTER_KEY
+        sync: false
+      - key: STORAGE_PROVIDER
+        value: s3
+      - key: AWS_REGION
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: AWS_S3_BUCKET_NAME
+        sync: false
+      - key: AWS_S3_ENDPOINT_URL
+        sync: false
+      - key: AWS_S3_ACL
+        sync: false
+      - key: SMTP_ENABLED
+        value: "false"
+
+databases:
+  - name: trustshare-postgres
+    plan: free
+    databaseName: trustshare
+    user: trustshare

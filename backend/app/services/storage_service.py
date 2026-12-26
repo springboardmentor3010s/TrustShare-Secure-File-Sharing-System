@@ -57,16 +57,19 @@ class S3StorageProvider(StorageProvider):
 
     def upload_encrypted_file(self, object_key: str, data_stream: BinaryIO, content_length: int) -> None:
         try:
+            settings = get_settings()
             data_stream.seek(0)
-            self.client.put_object(
-                Bucket=self.bucket_name,
-                Key=object_key,
-                Body=data_stream,
-                ContentLength=content_length,
-                ContentType="application/octet-stream",
-                ServerSideEncryption="AES256",
-                ACL="private",
-            )
+            put_kwargs = {
+                "Bucket": self.bucket_name,
+                "Key": object_key,
+                "Body": data_stream,
+                "ContentLength": content_length,
+                "ContentType": "application/octet-stream",
+                "ServerSideEncryption": "AES256",
+            }
+            if settings.AWS_S3_ACL:
+                put_kwargs["ACL"] = settings.AWS_S3_ACL
+            self.client.put_object(**put_kwargs)
         except (BotoCoreError, ClientError) as exc:
             raise StorageOperationError("Failed to upload encrypted object to AWS S3.") from exc
 

@@ -43,7 +43,12 @@ def _set_refresh_cookie(request: Request, response: Response, refresh_token: str
 
 
 def _clear_refresh_cookie(request: Request, response: Response) -> None:
-    is_https = request.headers.get("x-forwarded-proto") == "https" or request.url.scheme == "https"
+    settings = get_settings()
+    is_https = (
+        request.headers.get("x-forwarded-proto") == "https"
+        or request.url.scheme == "https"
+        or settings.ENVIRONMENT in {"staging", "production"}
+    )
     response.delete_cookie(
         key=REFRESH_COOKIE_NAME,
         path="/api/v1/auth",

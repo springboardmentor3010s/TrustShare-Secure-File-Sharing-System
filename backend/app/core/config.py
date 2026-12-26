@@ -51,6 +51,7 @@ class Settings(BaseSettings):
     AWS_SECRET_ACCESS_KEY: str = ""
     AWS_S3_BUCKET_NAME: str = ""
     AWS_S3_ENDPOINT_URL: str = ""
+    AWS_S3_ACL: str = ""
     LOCAL_VAULT_PATH: str = "./storage_vault"
 
     # SMTP Email Notifications (optional; failures never block core workflows)
@@ -85,6 +86,12 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_security_configuration(self) -> "Settings":
+        # Normalize Render/Neon/Railway Postgres URLs for SQLAlchemy 2 + psycopg2
+        if self.DATABASE_URL.startswith("postgres://"):
+            self.DATABASE_URL = self.DATABASE_URL.replace("postgres://", "postgresql+psycopg2://", 1)
+        elif self.DATABASE_URL.startswith("postgresql://"):
+            self.DATABASE_URL = self.DATABASE_URL.replace("postgresql://", "postgresql+psycopg2://", 1)
+
         is_strict = self.ENVIRONMENT in {"staging", "production"}
 
         if is_strict:
@@ -139,7 +146,7 @@ class Settings(BaseSettings):
 
     @property
     def cors_origin_list(self) -> list[str]:
-        return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+        return [origin.strip().rstrip("/") for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
 
 
 @lru_cache
