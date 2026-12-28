@@ -4,7 +4,9 @@
 
 TrustShare is a secure web-based file-sharing and digital collaboration platform designed to protect sensitive documents through authentication, role-based access control, server-side file encryption and activity monitoring.
 
-The platform provides a centralized workspace where individuals and organizations can manage files, share documents with authorized users and monitor important activities. It combines secure file storage, controlled access, encryption and cloud deployment in one application.
+The platform provides a centralized workspace where individuals and organizations can manage files, share documents with authorized users and monitor important activities.
+
+It combines secure file storage, controlled access, encryption and cloud deployment in one application.
 
 ## 2. Project Objectives
 
@@ -22,51 +24,57 @@ The platform provides a centralized workspace where individuals and organization
 
 TrustShare supports four participant types with different access requirements.
 
-| Role | Responsibilities and Features |
+| Role | Responsibilities |
 |---|---|
-| **Individual User** | Creates and manages a personal account, uploads files, organizes documents, retrieves personal files and shares files with permitted users. |
-| **Organization User** | Works within an organization workspace, accesses organization-related files, collaborates with authorized members and shares documents according to assigned permissions. |
-| **External User** | Receives access to files shared by an individual or organization and views or downloads permitted content according to the assigned access permissions. |
-| **Administrator** | Oversees platform activity, reviews audit records and security alerts, monitors storage analytics and manages platform-level administration. |
+| **Individual User** | Creates an account, manages personal files, uploads documents, retrieves files and shares files with permitted users. |
+| **Organization User** | Works within an organization workspace, manages organization-related files and collaborates with authorized members. |
+| **External User** | Receives access to files shared with them and views or downloads content according to assigned permissions. |
+| **Administrator** | Oversees platform activity, reviews audit records and security alerts, monitors storage analytics and handles platform-level administration. |
 
-Access is controlled through authentication and permission checks. Users can access only the files and functions permitted by the applicable access rules.
+Access is controlled through authentication and permission checks. Users can access only the files and functions permitted by their role.
 
 ## 4. Major Application Features
 
-### Authentication and Access Control
+### 4.1 Authentication and Access Control
+
 - User registration and login.
 - JWT-based authentication.
 - Password hashing using Argon2.
 - Protected application routes.
 - Role and permission checks.
 
-### File Management
+### 4.2 File Management
+
 - File upload and retrieval.
 - File listing and dashboard.
 - File organization and management.
 - Search and file-access workflows.
-- Shared file visibility.
+- Shared-file visibility.
 
-### File Encryption and Security
+### 4.3 File Encryption and Security
+
 - Server-side AES-256-GCM encryption.
 - Random 256-bit encryption key for each file.
 - Master-key protection for file-encryption keys.
 - Encrypted object storage.
 - Authorized file retrieval and backend decryption.
 
-### Secure File Sharing
+### 4.4 Secure File Sharing
+
 - Controlled file-sharing workflow.
 - Permission-based file access.
 - Sharing with authorized users.
-- Temporary access links and expiry controls as part of the sharing workflow.
+- Temporary sharing links and expiry controls.
 
-### Activity Monitoring
+### 4.5 Activity Monitoring
+
 - Registration, login and file-upload activity tracking.
 - Activity history with timestamps.
 - Audit records containing user, action and event details.
 - Failed-login event recording.
 
-### Notifications and Analytics
+### 4.6 Notifications and Analytics
+
 - File-upload notifications.
 - Notification messages and timestamps.
 - Storage usage dashboard.
@@ -74,153 +82,272 @@ Access is controlled through authentication and permission checks. Users can acc
 - Upload, download and active-share metrics.
 - Activity reports with CSV export.
 
-### Security Alerts
+### 4.7 Security Alerts
+
 - Monitoring of repeated failed login attempts.
 - Detection of suspicious login activity.
 - High-severity security alert generation.
 - Security-event visibility for administrative review.
 
-## 5. Project Milestones
+---
 
-The development of TrustShare was completed across four milestones.
+# 5. PROJECT MILESTONES
 
-### Milestone 1 – Project Initialization, Design and Core Setup
+## MILESTONE 1 – PROJECT INITIALIZATION, DESIGN AND CORE SETUP
 
-**Focus:** Establishing the foundation of the application.
+### Objective
 
-Work covered:
-- Defined project objectives and secure collaboration workflows.
-- Designed the initial system architecture.
-- Prepared the database schema.
-- Created seven low-fidelity UI wireframes.
-- Organized the React and Vite frontend.
-- Set up the Python FastAPI backend.
-- Established frontend and backend communication.
-- Planned authentication and role-based access.
-- Developed the initial file-upload workflow and file-management dashboard.
+To establish the foundation of TrustShare by defining project requirements, planning the system architecture, designing the interface and preparing the core application components.
 
-[View Milestone 1 Documentation](MILESTONE-1.md)
+### Task 1 – Project Objectives and Secure Collaboration Workflows
 
-### Milestone 2 – Encryption and Secure File Sharing
+- Defined the purpose and objectives of TrustShare.
+- Identified secure file-sharing requirements.
+- Planned authentication and authorization workflows.
+- Defined file-upload, file-access and sharing processes.
+- Identified the need for activity monitoring and secure storage.
 
-**Focus:** Protecting files and controlling access.
+### Task 2 – System Architecture and Database Design
 
-Work covered:
-- Server-side AES-256-GCM encryption.
-- Random 256-bit per-file encryption keys.
-- Master-key protection for file-encryption keys.
-- Encrypted file storage.
-- Authorized file retrieval and decryption.
-- Permission-based file-sharing workflows.
-- Temporary sharing links and access restrictions.
+- Designed the initial application architecture.
+- Separated frontend, backend, database and storage responsibilities.
+- Planned database entities for users, roles, files, permissions and shared links.
+- Identified security requirements for authentication, encryption and access control.
 
-The backend performs encryption before storing file content and decrypts files only during authorized retrieval.
+### Task 3 – UI Wireframes and Workflow Design
 
-[View Milestone 2 Documentation](MILESTONE-2.md)
+Prepared seven low-fidelity wireframes:
 
-### Milestone 3 – Monitoring, Notifications and Analytics
+1. Login / Sign-in
+2. Dashboard
+3. My Files
+4. File Upload
+5. Secure File Sharing
+6. Shared with Me
+7. Activity History
 
-**Focus:** Improving visibility, accountability and security monitoring.
+The planned user journey was:
 
-Six features were demonstrated:
+Sign In → Dashboard → My Files → Upload → Share → Activity History.
 
-1. **Activity Monitoring:** Records registration, login and file-upload activities with details and timestamps.
-2. **Audit Logging:** Maintains user activity records, including failed-login events.
-3. **Notifications:** Generates notifications for important application events such as file uploads.
-4. **Activity and Security Reports:** Displays user actions and timestamps and supports CSV report export.
-5. **Storage Analytics:** Displays total files, storage used, uploads, downloads, active shares, file types and recent activity.
-6. **Suspicious Activity Detection:** Generates a HIGH-severity alert after five failed login attempts within 15 minutes.
+### Task 4 – Frontend Setup
 
-[View Milestone 3 Documentation](MILESTONE-3.md)
+- Organized the React and Vite frontend structure.
+- Prepared the initial application pages and components.
+- Planned navigation and user interactions.
+- Established the frontend foundation for API integration.
 
-### Milestone 4 – Testing, Database Migration and Deployment
+### Task 5 – Backend Setup
 
-**Focus:** Validating the application and deploying it to cloud infrastructure.
+- Prepared the Python FastAPI backend.
+- Organized API routes and backend application structure.
+- Configured frontend-backend communication.
+- Prepared request handling and validation workflows.
 
-Work covered:
-- Docker-based application build and startup validation.
-- Migration from SQLite to Supabase PostgreSQL.
-- Migration of existing application records.
-- Integration with Supabase S3-compatible object storage.
-- Upload and verification of encrypted file objects.
-- Backend deployment using Render.
-- Frontend deployment using Vercel.
-- Frontend and backend integration.
-- CORS configuration and frontend route handling.
-- Authentication, file retrieval and deployment verification.
+### Task 6 – Database Setup
 
-**Migration and verification results:**
+- Planned the database structure for application users and file metadata.
+- Defined relationships between users, roles, files and permissions.
+- Prepared the initial database integration approach.
+
+### Task 7 – Authentication and Role-Based Access
+
+- Defined user registration and login workflows.
+- Implemented authentication and JWT-based access.
+- Prepared role-based authorization.
+- Restricted access to protected application functions.
+
+### Task 8 – File Upload and Dashboard
+
+- Established the initial file-upload workflow.
+- Included file validation and metadata handling.
+- Developed the file-management dashboard.
+- Organized file listing and file-access actions.
+
+### Milestone 1 Outcome
+
+Milestone 1 established the project foundation through requirements, architecture, UI wireframes, frontend and backend setup, authentication and initial file-management workflows.
+
+---
+
+## MILESTONE 2 – ENCRYPTION AND SECURE FILE SHARING
+
+### Objective
+
+To protect uploaded documents using server-side encryption, secure encryption-key management and permission-based file sharing.
+
+### Task 1 – AES-256-GCM File Encryption
+
+- Implemented server-side file encryption using AES-256-GCM.
+- Generated a random 256-bit encryption key for each file.
+- Encrypted file contents before storage.
+- Used authenticated encryption to provide confidentiality and integrity protection.
+
+### Task 2 – Encryption-Key Management
+
+- Generated separate encryption keys for individual files.
+- Protected file-encryption keys using a server-side master key.
+- Kept encryption keys separate from the user interface.
+- Established a protected key-management workflow.
+
+### Task 3 – Encrypted File Storage
+
+- Stored encrypted file content instead of ordinary readable files.
+- Integrated the encrypted file-storage workflow.
+- Maintained the relationship between file metadata and protected file content.
+
+### Task 4 – File Retrieval and Decryption
+
+The retrieval workflow includes:
+
+1. User requests a file.
+2. Backend verifies the user's identity and access permission.
+3. Encrypted file is retrieved from storage.
+4. Protected file key is recovered.
+5. Backend decrypts the file.
+6. Original file is returned to the authorized user.
+
+### Task 5 – Permission-Based File Sharing
+
+- Established controlled file-sharing workflows.
+- Applied ownership and sharing permission checks.
+- Supported sharing with authorized recipients.
+- Restricted unauthorized file access.
+
+### Task 6 – Temporary Sharing Links
+
+- Included temporary sharing-link functionality in the sharing workflow.
+- Defined expiry-based access restrictions.
+- Allowed access to be controlled according to sharing permissions.
+
+### Milestone 2 Outcome
+
+Milestone 2 added the file-protection layer to TrustShare through AES-256-GCM encryption, protected key management, encrypted storage, authorized retrieval and controlled sharing.
+
+---
+
+## MILESTONE 3 – MONITORING, NOTIFICATIONS AND ANALYTICS
+
+### Objective
+
+To improve application visibility, accountability and security monitoring through activity tracking, audit records, notifications, analytics and suspicious-login detection.
+
+### Task 1 – Activity Monitoring
+
+- Recorded important user activities.
+- Tracked registration, login and file-upload events.
+- Displayed activity details and timestamps.
+- Provided an Activity History interface.
+
+### Task 2 – Audit Logging
+
+- Maintained records of important application events.
+- Recorded user information, action, details and event time.
+- Included failed-login activity.
+- Provided an audit report for reviewing application activity.
+
+### Task 3 – Notifications
+
+- Implemented application notifications for relevant events.
+- Generated notifications for file-upload activities.
+- Displayed notification messages and timestamps.
+- Included notification status management.
+
+### Task 4 – Activity and Security Reports
+
+- Organized application activity into report format.
+- Displayed login, failed-login and upload records.
+- Supported CSV report export.
+- Provided a structured view of recorded application events.
+
+### Task 5 – Storage Analytics
+
+The analytics dashboard displays:
+
+- Total files.
+- Storage used.
+- Upload count.
+- Download count.
+- Active shares.
+- File-type breakdown.
+- Recent upload and download activity.
+
+**Demonstration example:** The dashboard displayed one PDF file, approximately 1.4 MB of storage usage and one upload.
+
+### Task 6 – Suspicious Login Activity Detection
+
+- Monitored repeated failed login attempts.
+- Implemented rule-based suspicious-login detection.
+- Generated security alerts for repeated authentication failures.
+- Displayed alert severity for administrative review.
+
+**Demonstrated scenario:** Five incorrect password attempts within 15 minutes generated a HIGH-severity security alert.
+
+### Milestone 3 Outcome
+
+Milestone 3 introduced activity history, audit logging, notifications, CSV reporting, storage analytics and suspicious-login alerts, improving the application's monitoring and accountability capabilities.
+
+---
+
+## MILESTONE 4 – TESTING, DATABASE MIGRATION AND DEPLOYMENT
+
+### Objective
+
+To validate the application, migrate existing data and encrypted files to cloud infrastructure and deploy the frontend and backend.
+
+### Task 1 – Local Application Validation
+
+- Validated the application using Docker.
+- Built and started frontend and backend services.
+- Checked application connectivity.
+- Verified core application workflows.
+
+### Task 2 – Database Migration
+
+- Migrated application data from SQLite to Supabase PostgreSQL.
+- Transferred existing database records.
+- Compared source and destination table counts.
+
+**Migration results:**
 - 11 database tables migrated.
 - 129 database records migrated.
 - All 11 source and destination table counts matched.
-- 6 encrypted files transferred and verified.
-- SHA-256 integrity checks matched.
-- Successful retrieval and decryption of a stored file were verified.
 
-[View Milestone 4 Documentation](MILESTONE-4.md)
+### Task 3 – Cloud Object Storage Integration
 
-## 6. System Architecture
+- Integrated Supabase S3-compatible object storage.
+- Configured a private storage bucket.
+- Transferred six encrypted files.
+- Verified file integrity using SHA-256 hash checks.
+- Retrieved an encrypted file and successfully decrypted it.
 
-TrustShare follows a layered architecture that separates the frontend, backend, database and object storage.
+### Task 4 – Backend Deployment
 
-| Layer | Technology | Responsibility |
-|---|---|---|
-| Frontend | React.js and Vite | User interface and application workflows |
-| Backend | Python and FastAPI | APIs, authentication, authorization and file processing |
-| Database | Supabase PostgreSQL | Structured application records |
-| Object Storage | Supabase S3-compatible Storage | Private storage of encrypted file objects |
-| Authentication | JWT | Authenticated application access |
-| Encryption | AES-256-GCM | File confidentiality and integrity |
-| Containerization | Docker and Docker Compose | Local application environment |
+- Deployed the FastAPI backend using Render.
+- Configured backend environment variables.
+- Verified backend startup.
+- Verified API availability through Swagger documentation.
 
-### File Processing Workflow
+### Task 5 – Frontend Deployment
 
-1. User signs in through the application.
-2. User selects a file for upload.
-3. Backend validates the request and permissions.
-4. A per-file encryption key is generated.
-5. The backend encrypts the file using AES-256-GCM.
-6. Encrypted content is stored in the private object-storage bucket.
-7. File metadata is maintained in the database.
-8. During retrieval, the backend checks authorization, retrieves the encrypted object and decrypts it for the authorized user.
+- Deployed the React and Vite frontend using Vercel.
+- Configured the deployed backend API URL.
+- Added frontend routing configuration for application routes.
+- Updated CORS settings to allow communication between the deployed frontend and backend.
 
-## 7. Technology Stack
+### Task 6 – Integration and Final Validation
 
-| Category | Technologies |
-|---|---|
-| Frontend | React.js, Vite, JavaScript, CSS3 |
-| Backend | Python, FastAPI, SQLAlchemy, Uvicorn |
-| Database | Supabase PostgreSQL, SQLite |
-| Authentication | JWT |
-| Password Security | Argon2 |
-| File Encryption | AES-256-GCM |
-| Object Storage | Supabase S3-compatible Storage |
-| Containerization | Docker, Docker Compose |
-| Frontend Deployment | Vercel |
-| Backend Deployment | Render |
-| Version Control | Git, GitHub |
+- Verified frontend-backend connectivity.
+- Tested login on the deployed application.
+- Checked dashboard loading and existing file visibility.
+- Verified file retrieval and storage integration.
+- Resolved deployment configuration issues.
 
-## 8. Live Deployment
+### Testing Results
 
-The application is deployed using separate frontend and backend services.
+A total of **23 test cases were executed, with all 23 passing** in the documented test set.
 
-- **Live Frontend:** https://trust-share-puce.vercel.app
-- **Backend API:** https://trustshare-backend-crpi.onrender.com
-- **API Documentation:** https://trustshare-backend-crpi.onrender.com/docs
-
-**Deployment architecture:**
-- Frontend hosted on Vercel.
-- FastAPI backend hosted on Render.
-- PostgreSQL database hosted on Supabase.
-- Encrypted file objects stored in a private Supabase S3-compatible bucket.
-
-The Render free-tier backend may take some time to wake up after a period of inactivity.
-
-## 9. Testing and Validation Results
-
-A total of **23 test cases were executed, with 23 PASS results and 0 recorded failures** in the documented test set.
-
-| Testing Area | Test Cases | Result |
+| Testing Category | Test Cases | Result |
 |---|---:|---|
 | Build and Startup | 4 | PASS |
 | Database Migration | 4 | PASS |
@@ -234,15 +361,80 @@ A total of **23 test cases were executed, with 23 PASS results and 0 recorded fa
 
 - Docker images and application services started successfully.
 - Database migration was verified across 11 tables and 129 records.
-- Encrypted storage and file integrity were verified.
-- A retrieved encrypted file was successfully decrypted.
-- Login, dashboard loading, file listing and retrieval were checked.
-- Render backend deployment and API documentation were verified.
-- Vercel frontend deployment, application routing, CORS and deployed login were verified.
+- Encrypted file storage and integrity checks succeeded.
+- File retrieval and decryption were verified.
+- Authentication and dashboard functionality were checked.
+- Backend deployment and API documentation were verified.
+- Frontend deployment, routing, CORS and deployed login were checked.
 
-## 10. Project Results and Outcome
+### Milestone 4 Outcome
 
-TrustShare progressed from initial project design to a working, cloud-deployed secure file-sharing application.
+Milestone 4 completed the cloud deployment and documented the core application, database migration, encrypted-storage and integration verification.
+
+---
+
+# 6. SYSTEM ARCHITECTURE
+
+TrustShare follows a layered architecture consisting of the frontend, backend, database and object storage.
+
+| Component | Technology | Responsibility |
+|---|---|---|
+| Frontend | React.js and Vite | User interface and application workflows |
+| Backend | Python and FastAPI | APIs, authentication, authorization and file processing |
+| Database | Supabase PostgreSQL | Structured application records |
+| Object Storage | Supabase S3-compatible Storage | Private storage of encrypted files |
+| Authentication | JWT | Authenticated application access |
+| Password Security | Argon2 | Password hashing |
+| Encryption | AES-256-GCM | File confidentiality and integrity |
+| Containerization | Docker and Docker Compose | Local application environment |
+
+## File Processing Workflow
+
+1. User signs in.
+2. User selects a file for upload.
+3. Backend validates the request and permissions.
+4. A per-file encryption key is generated.
+5. Backend encrypts the file using AES-256-GCM.
+6. Encrypted content is stored in private object storage.
+7. File metadata is maintained in the database.
+8. During retrieval, the backend checks authorization, retrieves the encrypted object and decrypts it for the authorized user.
+
+# 7. TECHNOLOGY STACK
+
+| Category | Technologies |
+|---|---|
+| Frontend | React.js, Vite, JavaScript, CSS3 |
+| Backend | Python, FastAPI, SQLAlchemy, Uvicorn |
+| Database | Supabase PostgreSQL, SQLite |
+| Authentication | JWT |
+| Password Security | Argon2 |
+| File Encryption | AES-256-GCM |
+| Object Storage | Supabase S3-compatible Storage |
+| Containerization | Docker, Docker Compose |
+| Frontend Deployment | Vercel |
+| Backend Deployment | Render |
+| Version Control | Git and GitHub |
+
+# 8. LIVE DEPLOYMENT
+
+The application is deployed using separate frontend and backend services.
+
+- **Live Frontend:** https://trust-share-puce.vercel.app
+- **Backend API:** https://trustshare-backend-crpi.onrender.com
+- **API Documentation:** https://trustshare-backend-crpi.onrender.com/docs
+
+### Deployment Architecture
+
+- Frontend hosted on Vercel.
+- FastAPI backend hosted on Render.
+- PostgreSQL database hosted on Supabase.
+- Encrypted file objects stored in a private Supabase S3-compatible bucket.
+
+*Note: The backend is hosted on a free Render instance and may take some time to wake up after inactivity.*
+
+# 9. FINAL PROJECT RESULTS
+
+TrustShare progressed from initial project design to a functional, cloud-deployed secure file-sharing application.
 
 The major outcomes include:
 
@@ -251,33 +443,29 @@ The major outcomes include:
 3. **Role-Based Access:** Separate access requirements for individual users, organization users, external users and administrators.
 4. **Operational Visibility:** Activity history, audit records, notifications, analytics and suspicious-login alerts.
 5. **Cloud Deployment:** Frontend, backend, database and encrypted object storage integrated into the deployed setup.
-6. **Successful Verification:** Core application, database migration, encrypted storage and deployment checks completed successfully.
+6. **Successful Verification:** 23 executed test cases passed, along with database migration, encrypted-storage and deployment checks.
 
-## 11. Repository Structure
+# 10. FUTURE ENHANCEMENTS
 
-The repository contains the application source code, frontend, backend and milestone documentation.
+- Multi-factor authentication enhancements.
+- Formal encryption-key rotation and recovery procedures.
+- Independent penetration testing and security assessment.
+- Advanced organization and team-management capabilities.
+- File versioning and retention policies.
+- Expanded performance and scalability testing.
+- Automated monitoring and alert delivery.
+- Backup and disaster-recovery improvements.
 
-```text
-TrustShare-Secure-File-Sharing-System/
-│
-├── frontend/
-│   └── React + Vite application
-│
-├── backend/
-│   └── FastAPI application
-│
-├── MILESTONE-1.md
-├── MILESTONE-2.md
-├── MILESTONE-3.md
-├── MILESTONE-4.md
-├── README.md
-└── LICENSE
-```
-
-## 12. Conclusion
+# 11. CONCLUSION
 
 TrustShare demonstrates how secure authentication, encrypted file storage, controlled file sharing, activity monitoring and cloud deployment can be integrated into one web-based platform.
 
-The four milestones covered the complete development journey, from planning and application setup to encryption, monitoring, testing, database migration and deployment.
+Across four milestones, the project progressed from planning and application setup to encryption, monitoring, testing, database migration and deployment.
 
 The final outcome is a demonstrable secure file-sharing and digital collaboration platform with documented implementation and verification results.
+
+---
+
+**Project:** TrustShare – Secure File-Sharing & Digital Collaboration Platform  
+**Repository:** TrustShare-Secure-File-Sharing-System  
+**Development Branch:** Sabeena-Kachary
