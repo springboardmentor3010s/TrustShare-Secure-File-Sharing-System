@@ -432,7 +432,49 @@ The application is deployed using separate frontend and backend services.
 
 *Note: The backend is hosted on a free Render instance and may take some time to wake up after inactivity.*
 
-# 9. FINAL PROJECT RESULTS
+# 9. RUN LOCALLY USING DOCKER
+
+TrustShare can be run locally using Docker and Docker Compose.
+
+### Prerequisites
+
+- Docker Desktop
+- Git
+- Windows, macOS or Linux
+
+**Docker Desktop:** https://www.docker.com/products/docker-desktop/
+
+### Step 1 – Clone the Repository
+
+```bash
+git clone https://github.com/springboardmentor3010s/TrustShare-Secure-File-Sharing-System.git
+
+cd TrustShare-Secure-File-Sharing-System
+```
+
+### Step 2 – Configure Environment Variables
+
+Configure the required backend environment variables using the provided environment example file. Do not commit passwords, API keys or other secrets.
+
+### Step 3 – Start the Application
+
+```bash
+docker compose up --build
+```
+
+This builds the application containers and starts the configured services.
+
+### Step 4 – Access the Application
+
+- **Local Application:** http://localhost:8080
+
+### Step 5 – Stop the Application
+
+```bash
+docker compose down
+```
+
+# 10. FINAL PROJECT RESULTS
 
 TrustShare progressed from initial project design to a functional, cloud-deployed secure file-sharing application.
 
@@ -445,7 +487,7 @@ The major outcomes include:
 5. **Cloud Deployment:** Frontend, backend, database and encrypted object storage integrated into the deployed setup.
 6. **Successful Verification:** 23 executed test cases passed, along with database migration, encrypted-storage and deployment checks.
 
-# 10. FUTURE ENHANCEMENTS
+# 11. FUTURE ENHANCEMENTS
 
 - Multi-factor authentication enhancements.
 - Formal encryption-key rotation and recovery procedures.
@@ -456,7 +498,7 @@ The major outcomes include:
 - Automated monitoring and alert delivery.
 - Backup and disaster-recovery improvements.
 
-# 11. CONCLUSION
+# 12. CONCLUSION
 
 TrustShare demonstrates how secure authentication, encrypted file storage, controlled file sharing, activity monitoring and cloud deployment can be integrated into one web-based platform.
 
