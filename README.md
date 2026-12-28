@@ -1,6 +1,78 @@
 # TrustShare – Secure File-Sharing & Digital Collaboration Platform
 
-## 1. Project Overview
+<p align="center">
+  <strong>Secure File Sharing | AES-256-GCM Encryption | Role-Based Access Control</strong>
+</p>
+
+---
+
+# 🌐 1. LIVE DEPLOYMENT
+
+TrustShare is deployed using separate frontend and backend cloud services.
+
+| Service | Deployment Link |
+|---|---|
+| **Live Frontend Application** | https://trust-share-puce.vercel.app |
+| **Backend API** | https://trustshare-backend-crpi.onrender.com |
+| **Interactive API Documentation** | https://trustshare-backend-crpi.onrender.com/docs |
+
+**Deployment Infrastructure:**
+- Frontend hosted on Vercel.
+- Backend hosted on Render.
+- Database hosted on Supabase PostgreSQL.
+- Encrypted files stored in a private Supabase S3-compatible storage bucket.
+
+*Note: The backend uses a free Render instance and may take some time to wake up after inactivity.*
+
+---
+
+# 🐳 2. RUN LOCALLY USING DOCKER
+
+TrustShare supports local execution using Docker and Docker Compose.
+
+### Prerequisites
+
+- Docker Desktop
+- Git
+- Windows, macOS or Linux
+
+**Download Docker Desktop:** https://www.docker.com/products/docker-desktop/
+
+### Step 1 – Clone the Repository
+
+```bash
+git clone https://github.com/springboardmentor3010s/TrustShare-Secure-File-Sharing-System.git
+
+cd TrustShare-Secure-File-Sharing-System
+```
+
+### Step 2 – Configure Environment Variables
+
+Configure the required backend environment variables using the provided environment example file.
+
+Do not upload passwords, API keys, database credentials or other sensitive configuration values to GitHub.
+
+### Step 3 – Start the Application
+
+```bash
+docker compose up --build
+```
+
+This builds the application containers and starts the configured services.
+
+### Step 4 – Access the Application
+
+- **Local Frontend:** http://localhost:8080
+
+### Step 5 – Stop the Application
+
+```bash
+docker compose down
+```
+
+---
+
+# 3. PROJECT OVERVIEW
 
 TrustShare is a secure web-based file-sharing and digital collaboration platform designed to protect sensitive documents through authentication, role-based access control, server-side file encryption and activity monitoring.
 
@@ -8,7 +80,7 @@ The platform provides a centralized workspace where individuals and organization
 
 It combines secure file storage, controlled access, encryption and cloud deployment in one application.
 
-## 2. Project Objectives
+## Project Objectives
 
 - Provide secure user authentication and authorization.
 - Support individual and organization-based file management.
@@ -20,7 +92,9 @@ It combines secure file storage, controlled access, encryption and cloud deploym
 - Monitor file usage and storage analytics.
 - Deploy the application using cloud infrastructure.
 
-## 3. User Roles and Responsibilities
+---
+
+# 4. USER ROLES AND RESPONSIBILITIES
 
 TrustShare supports four participant types with different access requirements.
 
@@ -33,9 +107,11 @@ TrustShare supports four participant types with different access requirements.
 
 Access is controlled through authentication and permission checks. Users can access only the files and functions permitted by their role.
 
-## 4. Major Application Features
+---
 
-### 4.1 Authentication and Access Control
+# 5. MAJOR APPLICATION FEATURES
+
+## 5.1 Authentication and Access Control
 
 - User registration and login.
 - JWT-based authentication.
@@ -43,7 +119,7 @@ Access is controlled through authentication and permission checks. Users can acc
 - Protected application routes.
 - Role and permission checks.
 
-### 4.2 File Management
+## 5.2 File Management
 
 - File upload and retrieval.
 - File listing and dashboard.
@@ -51,7 +127,7 @@ Access is controlled through authentication and permission checks. Users can acc
 - Search and file-access workflows.
 - Shared-file visibility.
 
-### 4.3 File Encryption and Security
+## 5.3 File Encryption and Security
 
 - Server-side AES-256-GCM encryption.
 - Random 256-bit encryption key for each file.
@@ -59,21 +135,21 @@ Access is controlled through authentication and permission checks. Users can acc
 - Encrypted object storage.
 - Authorized file retrieval and backend decryption.
 
-### 4.4 Secure File Sharing
+## 5.4 Secure File Sharing
 
 - Controlled file-sharing workflow.
 - Permission-based file access.
 - Sharing with authorized users.
 - Temporary sharing links and expiry controls.
 
-### 4.5 Activity Monitoring
+## 5.5 Activity Monitoring
 
 - Registration, login and file-upload activity tracking.
 - Activity history with timestamps.
 - Audit records containing user, action and event details.
 - Failed-login event recording.
 
-### 4.6 Notifications and Analytics
+## 5.6 Notifications and Analytics
 
 - File-upload notifications.
 - Notification messages and timestamps.
@@ -82,7 +158,7 @@ Access is controlled through authentication and permission checks. Users can acc
 - Upload, download and active-share metrics.
 - Activity reports with CSV export.
 
-### 4.7 Security Alerts
+## 5.7 Security Alerts
 
 - Monitoring of repeated failed login attempts.
 - Detection of suspicious login activity.
@@ -91,13 +167,13 @@ Access is controlled through authentication and permission checks. Users can acc
 
 ---
 
-# 5. PROJECT MILESTONES
+# 6. PROJECT MILESTONES
+
+The development of TrustShare was organized into four milestones.
 
 ## MILESTONE 1 – PROJECT INITIALIZATION, DESIGN AND CORE SETUP
 
-### Objective
-
-To establish the foundation of TrustShare by defining project requirements, planning the system architecture, designing the interface and preparing the core application components.
+**Objective:** Establish the foundation of TrustShare through requirements definition, architecture planning, interface design and core application setup.
 
 ### Task 1 – Project Objectives and Secure Collaboration Workflows
 
@@ -128,7 +204,7 @@ Prepared seven low-fidelity wireframes:
 
 The planned user journey was:
 
-Sign In → Dashboard → My Files → Upload → Share → Activity History.
+`Sign In → Dashboard → My Files → Upload → Share → Activity History`
 
 ### Task 4 – Frontend Setup
 
@@ -172,9 +248,7 @@ Milestone 1 established the project foundation through requirements, architectur
 
 ## MILESTONE 2 – ENCRYPTION AND SECURE FILE SHARING
 
-### Objective
-
-To protect uploaded documents using server-side encryption, secure encryption-key management and permission-based file sharing.
+**Objective:** Protect uploaded documents using server-side encryption, secure encryption-key management and permission-based file sharing.
 
 ### Task 1 – AES-256-GCM File Encryption
 
@@ -228,9 +302,7 @@ Milestone 2 added the file-protection layer to TrustShare through AES-256-GCM en
 
 ## MILESTONE 3 – MONITORING, NOTIFICATIONS AND ANALYTICS
 
-### Objective
-
-To improve application visibility, accountability and security monitoring through activity tracking, audit records, notifications, analytics and suspicious-login detection.
+**Objective:** Improve application visibility, accountability and security monitoring through activity tracking, audit records, notifications, analytics and suspicious-login detection.
 
 ### Task 1 – Activity Monitoring
 
@@ -291,9 +363,7 @@ Milestone 3 introduced activity history, audit logging, notifications, CSV repor
 
 ## MILESTONE 4 – TESTING, DATABASE MIGRATION AND DEPLOYMENT
 
-### Objective
-
-To validate the application, migrate existing data and encrypted files to cloud infrastructure and deploy the frontend and backend.
+**Objective:** Validate the application, migrate existing data and encrypted files to cloud infrastructure and deploy the frontend and backend.
 
 ### Task 1 – Local Application Validation
 
@@ -373,7 +443,7 @@ Milestone 4 completed the cloud deployment and documented the core application, 
 
 ---
 
-# 6. SYSTEM ARCHITECTURE
+# 7. SYSTEM ARCHITECTURE
 
 TrustShare follows a layered architecture consisting of the frontend, backend, database and object storage.
 
@@ -399,7 +469,9 @@ TrustShare follows a layered architecture consisting of the frontend, backend, d
 7. File metadata is maintained in the database.
 8. During retrieval, the backend checks authorization, retrieves the encrypted object and decrypts it for the authorized user.
 
-# 7. TECHNOLOGY STACK
+---
+
+# 8. TECHNOLOGY STACK
 
 | Category | Technologies |
 |---|---|
@@ -415,66 +487,9 @@ TrustShare follows a layered architecture consisting of the frontend, backend, d
 | Backend Deployment | Render |
 | Version Control | Git and GitHub |
 
-# 8. LIVE DEPLOYMENT
+---
 
-The application is deployed using separate frontend and backend services.
-
-- **Live Frontend:** https://trust-share-puce.vercel.app
-- **Backend API:** https://trustshare-backend-crpi.onrender.com
-- **API Documentation:** https://trustshare-backend-crpi.onrender.com/docs
-
-### Deployment Architecture
-
-- Frontend hosted on Vercel.
-- FastAPI backend hosted on Render.
-- PostgreSQL database hosted on Supabase.
-- Encrypted file objects stored in a private Supabase S3-compatible bucket.
-
-*Note: The backend is hosted on a free Render instance and may take some time to wake up after inactivity.*
-
-# 9. RUN LOCALLY USING DOCKER
-
-TrustShare can be run locally using Docker and Docker Compose.
-
-### Prerequisites
-
-- Docker Desktop
-- Git
-- Windows, macOS or Linux
-
-**Docker Desktop:** https://www.docker.com/products/docker-desktop/
-
-### Step 1 – Clone the Repository
-
-```bash
-git clone https://github.com/springboardmentor3010s/TrustShare-Secure-File-Sharing-System.git
-
-cd TrustShare-Secure-File-Sharing-System
-```
-
-### Step 2 – Configure Environment Variables
-
-Configure the required backend environment variables using the provided environment example file. Do not commit passwords, API keys or other secrets.
-
-### Step 3 – Start the Application
-
-```bash
-docker compose up --build
-```
-
-This builds the application containers and starts the configured services.
-
-### Step 4 – Access the Application
-
-- **Local Application:** http://localhost:8080
-
-### Step 5 – Stop the Application
-
-```bash
-docker compose down
-```
-
-# 10. FINAL PROJECT RESULTS
+# 9. FINAL PROJECT RESULTS
 
 TrustShare progressed from initial project design to a functional, cloud-deployed secure file-sharing application.
 
@@ -487,7 +502,9 @@ The major outcomes include:
 5. **Cloud Deployment:** Frontend, backend, database and encrypted object storage integrated into the deployed setup.
 6. **Successful Verification:** 23 executed test cases passed, along with database migration, encrypted-storage and deployment checks.
 
-# 11. FUTURE ENHANCEMENTS
+---
+
+# 10. FUTURE ENHANCEMENTS
 
 - Multi-factor authentication enhancements.
 - Formal encryption-key rotation and recovery procedures.
@@ -498,7 +515,9 @@ The major outcomes include:
 - Automated monitoring and alert delivery.
 - Backup and disaster-recovery improvements.
 
-# 12. CONCLUSION
+---
+
+# 11. CONCLUSION
 
 TrustShare demonstrates how secure authentication, encrypted file storage, controlled file sharing, activity monitoring and cloud deployment can be integrated into one web-based platform.
 
