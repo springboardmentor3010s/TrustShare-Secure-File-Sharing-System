@@ -63,6 +63,9 @@ encryption_key = load_key()
 print("ENCRYPTION KEY LENGTH:", len(encryption_key))
 print("ENCRYPTION KEY LOADED SUCCESSFULLY")
 
+MONGO_AVAILABLE = False
+REDIS_AVAILABLE = False
+
 app = FastAPI(
     title="TrustShare API",
     description="Intelligent Encrypted File Sharing Platform",
@@ -70,15 +73,31 @@ app = FastAPI(
 )
 
 
+def log_to_mongo_fast(doc: dict):
+    if not MONGO_AVAILABLE:
+        return
+    try:
+        activity_logs_collection.insert_one(doc)
+    except Exception:
+        pass
+
 
 @app.on_event("startup")
 def startup_mongodb():
-    check_mongodb_connection()
+    global MONGO_AVAILABLE
+    try:
+        MONGO_AVAILABLE = bool(check_mongodb_connection())
+    except Exception:
+        MONGO_AVAILABLE = False
 
 
 @app.on_event("startup")
 def startup_redis():
-    check_redis_connection()
+    global REDIS_AVAILABLE
+    try:
+        REDIS_AVAILABLE = bool(check_redis_connection())
+    except Exception:
+        REDIS_AVAILABLE = False
 
 
 @app.on_event("startup")
@@ -160,7 +179,7 @@ def send_email_notification(to_email: str, subject: str, body: str):
         msg["From"] = smtp_user
         msg["To"] = to_email
 
-        with smtplib.SMTP_SSL("https://gmail.com", 465) as server:
+        with smtplib.SMTP_SSL("https://gmail.com", 465, timeout=5) as server:
             server.login(smtp_user, smtp_pass)
             server.send_message(msg)
         return True
@@ -218,7 +237,9 @@ app.add_middleware(
 security = HTTPBearer()
 
 UPLOAD_FOLDER = "uploads"
+CACHE_FOLDER = "fast_cache"
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+os.makedirs(CACHE_FOLDER, exist_ok=True)
 
 
 @app.get("/")
@@ -230,6 +251,7 @@ def home():
 
 
 @app.get("/health")
+@app.get("/ping")
 def health():
     return {"status": "healthy"}
 
@@ -314,7 +336,7 @@ def login(
         db.commit()
 
         try:
-            activity_logs_collection.insert_one({
+            log_to_mongo_fast({
                 "user_id": existing_user.id,
                 "action": "FAILED_LOGIN",
                 "email": existing_user.email,
@@ -850,6 +872,10 @@ async def upload_file(
         encrypted_data = encrypt_file(file_data, unique_file_key)
         wrapped_key = wrap_file_key(unique_file_key, encryption_key)
 
+        local_cache_path = os.path.join(CACHE_FOLDER, os.path.basename(cloud_key))
+        with open(local_cache_path, "wb") as cf:
+            cf.write(encrypted_data)
+
         s3_client.put_object(
             Bucket=FILEBASE_BUCKET,
             Key=cloud_key,
@@ -859,7 +885,7 @@ async def upload_file(
         new_file = models.File(
             filename=filename,
             file_size=len(file_data),
-            file_path=None,
+            file_path=local_cache_path,
             cloud_key=cloud_key,
             encrypted_key=wrapped_key,
             folder_name=clean_folder,
@@ -882,7 +908,7 @@ async def upload_file(
         db.commit()
 
         try:
-            activity_logs_collection.insert_one({
+            log_to_mongo_fast({
                 "user_id": current_user.id,
                 "action": "UPLOAD",
                 "filename": filename,
@@ -1009,135 +1035,6 @@ def get_files(
         "files": result
     }
 
-@app.post("/files/upload")
-async def upload_file(
-    file: UploadFile = File(...),
-    folder_name: str = Form("General"),
-    db: Session = Depends(get_db),
-    current_user: models.User = Depends(
-        require_roles("individual", "team")
-    )
-):
-    filename = os.path.basename(file.filename or "")
-
-    if not filename:
-        raise HTTPException(status_code=400, detail="Invalid filename")
-
-    clean_folder = (folder_name or "General").strip() or "General"
-    file_category = detect_file_category(filename)
-
-    # Check existing versions of the same file in the same folder
-    latest_file = db.query(models.File).filter(
-        models.File.uploaded_by == current_user.id,
-        models.File.filename == filename,
-        models.File.folder_name == clean_folder
-    ).order_by(models.File.version.desc()).first()
-
-    next_version = (latest_file.version + 1) if latest_file and latest_file.version else 1
-
-    cloud_key = f"trustshare/{uuid.uuid4().hex}_v{next_version}_{filename}"
-
-    try:
-        file_data = await file.read()
-        unique_file_key = generate_unique_file_key()
-        encrypted_data = encrypt_file(file_data, unique_file_key)
-        wrapped_key = wrap_file_key(unique_file_key, encryption_key)
-
-        s3_client.put_object(
-            Bucket=FILEBASE_BUCKET,
-            Key=cloud_key,
-            Body=encrypted_data
-        )
-
-        new_file = models.File(
-            filename=filename,
-            file_size=len(file_data),
-            file_path=None,
-            cloud_key=cloud_key,
-            encrypted_key=wrapped_key,
-            folder_name=clean_folder,
-            category=file_category,
-            version=next_version,
-            uploaded_by=current_user.id
-        )
-
-        db.add(new_file)
-        db.commit()
-        db.refresh(new_file)
-
-        activity = models.ActivityLog(
-            user_id=current_user.id,
-            action=f"UPLOAD (v{next_version})",
-            filename=f"{clean_folder}/{filename}",
-            timestamp=datetime.now(timezone.utc)
-        )
-        db.add(activity)
-        db.commit()
-
-        try:
-            activity_logs_collection.insert_one({
-                "user_id": current_user.id,
-                "action": "UPLOAD",
-                "filename": filename,
-                "folder": clean_folder,
-                "category": file_category,
-                "version": next_version,
-                "timestamp": datetime.now(timezone.utc)
-            })
-        except Exception as mongo_err:
-            print("MongoDB log error:", mongo_err)
-
-        return {
-            "message": f"File uploaded successfully (Version {next_version})",
-            "file_id": new_file.id,
-            "filename": filename,
-            "folder_name": clean_folder,
-            "category": file_category,
-            "version": next_version,
-            "uploaded_by": current_user.username
-        }
-
-    except Exception as e:
-        db.rollback()
-        raise HTTPException(
-            status_code=500,
-            detail=f"File upload failed: {str(e)}"
-        )
-
-    db.commit()
-
-    if total_storage_used > 0:
-        local_storage_percentage = round(
-            (local_storage_used / total_storage_used) * 100, 2
-        )
-        cloud_storage_percentage = round(
-            (cloud_storage_used / total_storage_used) * 100, 2
-        )
-
-    return {
-        "total_files": len(result),
-        "total_storage_used": total_storage_used,
-        "total_storage_used_kb": round(total_storage_used / 1024, 2),
-        "total_storage_used_mb": round(total_storage_used / (1024 * 1024), 2),
-        "local_storage": {
-            "total_files": local_file_count,
-            "total_storage_used": local_storage_used,
-            "total_storage_used_kb": round(local_storage_used / 1024, 2),
-            "total_storage_used_mb": round(local_storage_used / (1024 * 1024), 2)
-        },
-        "cloud_storage": {
-            "total_files": cloud_file_count,
-            "total_storage_used": cloud_storage_used,
-            "total_storage_used_kb": round(cloud_storage_used / 1024, 2),
-            "total_storage_used_mb": round(cloud_storage_used / (1024 * 1024), 2)
-        },
-        "storage_distribution": {
-            "local_storage_percentage": local_storage_percentage,
-            "cloud_storage_percentage": cloud_storage_percentage
-        },
-        "files": result
-    }
-
 
 @app.get("/files/download/{file_id}")
 def download_file(
@@ -1196,7 +1093,7 @@ def download_file(
 
     if not has_access:
         try:
-            activity_logs_collection.insert_one({
+            log_to_mongo_fast({
                 "user_id": current_user.id,
                 "action": "UNAUTHORIZED_ACCESS",
                 "filename": file_record.filename,
@@ -1222,15 +1119,22 @@ def download_file(
         )
 
     try:
-        if file_record.cloud_key:
+        cache_candidate = file_record.file_path or (
+            os.path.join(CACHE_FOLDER, os.path.basename(file_record.cloud_key))
+            if file_record.cloud_key else None
+        )
+        if cache_candidate and os.path.isfile(cache_candidate):
+            with open(cache_candidate, "rb") as f:
+                stored_data = f.read()
+        elif file_record.cloud_key:
             response = s3_client.get_object(
                 Bucket=FILEBASE_BUCKET,
                 Key=file_record.cloud_key
             )
             stored_data = response["Body"].read()
-        elif file_record.file_path and os.path.isfile(file_record.file_path):
-            with open(file_record.file_path, "rb") as f:
-                stored_data = f.read()
+            if cache_candidate:
+                with open(cache_candidate, "wb") as cf:
+                    cf.write(stored_data)
         else:
             raise HTTPException(
                 status_code=404,
@@ -1278,7 +1182,7 @@ def download_file(
     db.commit()
 
     try:
-        activity_logs_collection.insert_one({
+        log_to_mongo_fast({
             "user_id": current_user.id,
             "action": action_name,
             "filename": file_record.filename,
@@ -1297,7 +1201,7 @@ def download_file(
             })
 
             if recent_downloads >= 5:
-                activity_logs_collection.insert_one({
+                log_to_mongo_fast({
                     "user_id": current_user.id,
                     "action": "SUSPICIOUS_ACTIVITY",
                     "timestamp": datetime.now(timezone.utc),
@@ -1383,7 +1287,7 @@ def delete_file(
         db.commit()
 
         try:
-            activity_logs_collection.insert_one({
+            log_to_mongo_fast({
                 "user_id": current_user.id,
                 "action": "DELETE",
                 "filename": deleted_filename,
@@ -1521,7 +1425,7 @@ def share_file(
                 f"{current_user.email} shared '{file_record.filename}' with you."
             )
         
-        activity_logs_collection.insert_one({
+        log_to_mongo_fast({
             "user_id": current_user.id,
             "action": "SHARE",
             "filename": file_record.filename,
@@ -2121,14 +2025,7 @@ def send_otp(
     code = str(random.randint(100000, 999999))
     expires_at = datetime.now(timezone.utc) + timedelta(minutes=10)
 
-    # Save OTP persistently in MongoDB
-    activity_logs_collection.delete_many({"type": "OTP_RECORD", "email": clean_email})
-    activity_logs_collection.insert_one({
-        "type": "OTP_RECORD",
-        "email": clean_email,
-        "otp": code,
-        "expires_at": expires_at.isoformat()
-    })
+    otp_store[clean_email] = {"otp": code, "expires_at": expires_at}
 
     subject = "TrustShare Verification OTP" if purpose == "mfa" else "TrustShare Password Reset OTP"
     body = f"Hello {user.username},\n\nYour TrustShare OTP code is: {code}\nValid for 10 minutes."
@@ -2147,19 +2044,19 @@ def verify_mfa_login(
     clean_email = payload.email.strip().lower()
     clean_otp = payload.otp.strip()
 
-    record = activity_logs_collection.find_one({"type": "OTP_RECORD", "email": clean_email})
+    record = otp_store.get(clean_email)
     if not record or str(record.get("otp")) != clean_otp:
         raise HTTPException(status_code=400, detail="Invalid OTP code")
 
-    if datetime.now(timezone.utc) > datetime.fromisoformat(record["expires_at"]):
-        activity_logs_collection.delete_many({"type": "OTP_RECORD", "email": clean_email})
+    if datetime.now(timezone.utc) > record["expires_at"]:
+        otp_store.pop(clean_email, None)
         raise HTTPException(status_code=400, detail="OTP has expired")
 
     user = db.query(models.User).filter(models.User.email.ilike(clean_email)).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
-    activity_logs_collection.delete_many({"type": "OTP_RECORD", "email": clean_email})
+    otp_store.pop(clean_email, None)
     access_token = create_access_token({"sub": str(user.id)})
 
     db.add(models.ActivityLog(
@@ -2190,12 +2087,12 @@ def reset_password(
     clean_email = payload.email.strip().lower()
     clean_otp = payload.otp.strip()
 
-    record = activity_logs_collection.find_one({"type": "OTP_RECORD", "email": clean_email})
+    record = otp_store.get(clean_email)
     if not record or str(record.get("otp")) != clean_otp:
         raise HTTPException(status_code=400, detail="Invalid OTP code")
 
-    if datetime.now(timezone.utc) > datetime.fromisoformat(record["expires_at"]):
-        activity_logs_collection.delete_many({"type": "OTP_RECORD", "email": clean_email})
+    if datetime.now(timezone.utc) > record["expires_at"]:
+        otp_store.pop(clean_email, None)
         raise HTTPException(status_code=400, detail="OTP has expired")
 
     user = db.query(models.User).filter(models.User.email.ilike(clean_email)).first()
@@ -2204,7 +2101,7 @@ def reset_password(
 
     user.hashed_password = hash_password(payload.new_password)
     user.failed_login_attempts = 0
-    activity_logs_collection.delete_many({"type": "OTP_RECORD", "email": clean_email})
+    otp_store.pop(clean_email, None)
 
     db.add(models.ActivityLog(
         user_id=user.id,
