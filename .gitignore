@@ -1,0 +1,29 @@
+.env
+.env.*
+!.env.example
+# Python
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Frontend
+node_modules/
+.next/
+out/
+
+# Temporary files
+*.log
+*.bak
+*.dump
+
+# Private keys
+*.pem
+*.key
+*.pfx
+
+# Temporary demo files
+TrustShare_UI_Source.zip
+update-demo-urls.ps1
+
+/backend/uploads/
