@@ -1,4 +1,3 @@
-
 import uuid
 from pathlib import Path
 
@@ -7,7 +6,9 @@ from fastapi import (
     Depends,
     UploadFile,
     File as FastAPIFile,
-    HTTPException
+    HTTPException,
+    Form,
+    Query
 )
 from fastapi.responses import Response
 from pydantic import BaseModel
@@ -59,7 +60,7 @@ class FileRename(BaseModel):
 
 
 class FileMove(BaseModel):
-    folder_id: int | None = None
+    folder_id: int | None
 
 
 # --------------------------------------------------
@@ -181,7 +182,7 @@ def create_org_folder(
     if not folder_name or len(folder_name) > 255:
         raise HTTPException(
             status_code=400,
-            detail="Folder name must contain 1–255 characters"
+            detail="Folder name must contain 1â€“255 characters"
         )
 
     if data.parent_folder_id is not None:
@@ -307,11 +308,25 @@ def delete_org_folder(
 async def upload_org_file(
     organization_id: int,
     uploaded_file: UploadFile = FastAPIFile(...),
-    folder_id: int | None = None,
+    folder_id: int | None = Form(None),
+    folder_id_query: int | None = Query(None, alias="folder_id"),
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
 ):
     get_membership(db, organization_id, current_user.id)
+
+    if (
+        folder_id is not None
+        and folder_id_query is not None
+        and folder_id != folder_id_query
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Conflicting destination folders"
+        )
+
+    if folder_id is None:
+        folder_id = folder_id_query
 
     storage_key = str(uuid.uuid4())
     cloud_uploaded = False
