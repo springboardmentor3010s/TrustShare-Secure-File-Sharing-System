@@ -1,5 +1,6 @@
 
 import json
+import os
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
@@ -155,12 +156,21 @@ app.include_router(organization_files.router)
 # CORS
 # --------------------------------------------------
 
+allowed_origins = [
+    "http://localhost:3000",
+    "http://127.0.0.1:3000"
+]
+
+frontend_origin = os.getenv(
+    "FRONTEND_ORIGIN", ""
+).strip().rstrip("/")
+
+if frontend_origin and frontend_origin != "*":
+    allowed_origins.append(frontend_origin)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-        "http://127.0.0.1:3000"
-    ],
+    allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
