@@ -211,21 +211,55 @@ def send_share_email(
         "EMAIL_PROVIDER", "smtp"
     ).strip().lower()
 
-    if email_provider == "emailjs":
-        return send_with_emailjs(
-            recipient_email=recipient_email,
-            subject=subject,
-            html_body=html_body
-        )
-
-    if email_provider == "smtp":
-        return send_with_smtp(
-            recipient_email=recipient_email,
-            subject=subject,
-            text_body=text_body,
-            html_body=html_body
-        )
-
-    raise RuntimeError(
-        "Unsupported email provider"
+    provider_label = (
+        email_provider
+        if email_provider in ["smtp", "emailjs"]
+        else "unknown"
     )
+
+    print(
+        f"TrustShare email provider: {provider_label}",
+        flush=True
+    )
+
+    try:
+        if email_provider == "emailjs":
+            return send_with_emailjs(
+                recipient_email=recipient_email,
+                subject=subject,
+                html_body=html_body
+            )
+
+        if email_provider == "smtp":
+            return send_with_smtp(
+                recipient_email=recipient_email,
+                subject=subject,
+                text_body=text_body,
+                html_body=html_body
+            )
+
+        raise RuntimeError("Unsupported email provider")
+
+    except Exception as error:
+        safe_messages = [
+            "EmailJS configuration is incomplete",
+            "EmailJS connection failed",
+            "EmailJS could not send the invitation",
+            "Invitation sending limit reached",
+            "Please wait before sending another invitation",
+            "Unsupported email provider",
+            "SMTP_EMAIL or SMTP_PASSWORD is missing"
+        ]
+
+        reason = (
+            str(error)
+            if str(error) in safe_messages
+            else type(error).__name__
+        )
+
+        print(
+            f"TrustShare email error: {reason}",
+            flush=True
+        )
+
+        raise
