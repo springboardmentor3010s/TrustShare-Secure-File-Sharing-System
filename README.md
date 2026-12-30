@@ -367,8 +367,6 @@ Testing included authentication, file-management operations, sharing permissions
 | Interface | TypeScript checks, successful Next.js production builds, desktop/mobile rendering and navigation checks using sample API responses |
 | Infrastructure | Local Docker service health and PostgreSQL, MongoDB and Redis connectivity |
 
-The final internship test checklist was reported executed. Core file and sharing workflows were reported working for newly uploaded files. The final UI changes were additionally checked in a production frontend build with simulated API responses; those interface tests do not prove live email delivery or real database authorization.
-
 **Known compatibility issue:** some older files created during an experimental per-file encryption change were reported to fail decryption, even though new files worked. Recovering those objects requires their original compatible encryption scheme and key material, not deleting or recreating the database. External access also requires a stable reachable application URL; old email invitations retain the URL used when they were generated.
 
 This project is a functional internship implementation, not an independently penetration-tested or security-certified production service. Additional negative authorization tests, byte-for-byte file integrity comparisons, load testing and operational monitoring would be valuable before broader use.
@@ -404,6 +402,5 @@ The project also reflects the end-to-end software development lifecycle: require
 ---
 
 **Developed by Korupally Shriya Reddy**  
-Infosys Springboard Virtual Internship
 
 TrustShare — built to make file sharing more controlled, collaborative and accountable.
