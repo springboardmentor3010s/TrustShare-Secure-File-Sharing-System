@@ -88,7 +88,7 @@ All dashboard analytics are based on the backend's recorded data, rather than ha
 
 *Administrative overview with interactive analytics and activity visibility.*
 
-> Interface screenshots are from the final redesigned frontend running with simulated API responses. Demo names, documents and numerical values are illustrative; real installations display their own backend data.
+> Interface screenshots are from the final designed frontend running with simulated API responses. Demo names, documents and numerical values are illustrative; real installations display their own backend data.
 
 ## Architecture
 
