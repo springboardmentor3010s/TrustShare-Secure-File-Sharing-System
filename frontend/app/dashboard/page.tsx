@@ -3,11 +3,14 @@
 import { useEffect, useState } from "react";
 
 const API =
-  typeof window !== "undefined" &&
+  process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/+$/, "") ||
+  (
+    typeof window !== "undefined" &&
   !(["localhost", "127.0.0.1"].includes(window.location.hostname) &&
     window.location.port === "3000")
     ? window.location.origin
-    : "http://127.0.0.1:8000";
+    : "http://127.0.0.1:8000"
+  );
 
 function getISTDateTimeLocal() {
   const parts = new Intl.DateTimeFormat("en-CA", {
