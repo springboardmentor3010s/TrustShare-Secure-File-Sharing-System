@@ -8,7 +8,7 @@
 
 A secure, role-aware workspace that brings encrypted file storage, controlled sharing, team collaboration and administrative oversight together in one application.
 
-**Infosys Springboard Virtual Internship** · Full-stack project · Four milestones
+Full-stack project · Four milestones
 
 `Next.js` · `FastAPI` · `AES-256-GCM` · `PostgreSQL` · `Docker`
 
