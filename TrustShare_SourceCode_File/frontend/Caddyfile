@@ -1,0 +1,15 @@
+{$SITE_ADDRESS:http://localhost:8080} {
+  header {
+    X-Content-Type-Options nosniff
+    Referrer-Policy no-referrer
+    X-Frame-Options SAMEORIGIN
+  }
+  handle_path /api/* {
+    reverse_proxy backend:8001
+  }
+  handle {
+    root * /srv
+    try_files {path} /index.html
+    file_server
+  }
+}
