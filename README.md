@@ -203,14 +203,6 @@ http://localhost:8000/docs
 
 Refer to the project setup scripts and configuration files for the applicable local development settings.
 
-## Future Enhancements
-
-- Multi-factor authentication.
-- Additional security monitoring and alert automation.
-- Expanded administrative reporting.
-- Improved file versioning and retention.
-- Extended automated security and integration testing.
-- Formal encryption key-rotation workflows.
 
 ## Project Outcome
 
@@ -220,8 +212,7 @@ The project demonstrates the integration of full-stack application development a
 
 ---
 
-**Developed by:** Sabeena Kachary  
-**Specialization:** Information Security and Management Services  
+**Developed by:** Sabeena Kachary   
 **Project:** TrustShare – Secure File-Sharing & Digital Collaboration Platform
 
 **Repository:** https://github.com/springboardmentor3010s/TrustShare-Secure-File-Sharing-System
