@@ -6,7 +6,7 @@ TrustShare is a security-first encrypted file-sharing and team collaboration pla
 
 - **Live Backend Health:** `https://trustshare-backend-2tf0.onrender.com/api/health`
 - **GitHub Repository:** `https://github.com/ayushmansaha1013/TRUSTSHARE`
-
+-**Link of live website** 'https://trustshare-rho.vercel.app'
 ---
 
 ## Key Highlights & Verified Metrics
