@@ -1,0 +1,13 @@
+services:
+  api:
+    restart: unless-stopped
+    command: ["gunicorn", "main:app", "--workers", "2", "--worker-class", "uvicorn.workers.UvicornWorker", "--bind", "0.0.0.0:8000", "--forwarded-allow-ips", "*", "--proxy-allow-from", "*"]
+    ports: []
+    expose:
+      - "8000"
+
+  web:
+    restart: unless-stopped
+    ports: []
+    expose:
+      - "3000"
